@@ -3,52 +3,52 @@
     {
       "path": "/profile.md",
       "type": "profile",
-      "summary": "Профиль пользователя: разработчик, стек Go и Python",
+      "summary": "User profile: software developer, stack Go and Python",
       "tags": ["me"],
-      "body": "# Профиль\n\n- Работает разработчиком, пишет на Go и Python.\n- Стек: Go, Python, SQLite, Docker.\n- Любит краткие ответы без воды."
+      "body": "# Profile\n\n- Works as a software developer, writes Go and Python.\n- Stack: Go, Python, SQLite, Docker.\n- Prefers short answers without filler."
     },
     {
       "path": "/projects/mcp-memory.md",
       "type": "project",
-      "summary": "Личный MCP-сервер долгосрочной памяти на Go и SQLite",
+      "summary": "Personal long-term memory MCP server written in Go on SQLite",
       "tags": ["mcp", "go"],
-      "aliases": ["agent memory", "память для агента"],
-      "body": "# MCP Memory\n\nЛичный сервер памяти, подключается к Claude Code, Copilot и другим клиентам.\n\n## Хранилище\n\nРешили: SQLite как источник правды, экспорт в markdown по запросу. Файл базы лежит в домашней папке пользователя. Бэкап делается командой backup, внутри VACUUM INTO. Несколько клиентов пишут одновременно, поэтому включён режим WAL и optimistic locking по версии заметки.\n\n## Поиск\n\nПолнотекстовый поиск FTS5 с BM25. Русский и английский стемминг через Snowball, чанки по заголовкам. Для опечаток есть триграммный индекс и нечёткое сопоставление по словарю.\n\n## Деплой\n\nЛокально один бинарник. Удалённо потом отдельный инстанс на Azure Container Apps с OAuth."
+      "aliases": ["agent memory", "memory for agents"],
+      "body": "# MCP Memory\n\nA personal memory server that connects to Claude Code, Copilot and other clients.\n\n## Storage\n\nDecided: SQLite is the source of truth, markdown export on demand. The database file lives in the user's home folder. Backups use the backup command, which runs VACUUM INTO. Several clients write at the same time, so WAL mode and optimistic locking on the note version are enabled.\n\n## Search\n\nFTS5 full-text search with BM25. Russian and English stemming through Snowball, chunks split by headings. Typos are handled by a trigram index and fuzzy matching against the vocabulary.\n\n## Deployment\n\nLocally a single binary. Remotely a separate instance on Azure Container Apps with OAuth."
     },
     {
       "path": "/topics/azure-functions.md",
       "type": "topic",
-      "summary": "Azure Functions: планы хостинга, вебхуки, cold start",
+      "summary": "Azure Functions: hosting plans, webhooks, cold start",
       "tags": ["azure"],
-      "aliases": ["Azure Functions", "функции азур"],
-      "body": "# Azure Functions\n\nДля вебхуков берём consumption план: платим за вызовы, но есть cold start после простоя.\n\n## Планы\n\n- Consumption: самый дешёвый, cold start до нескольких секунд.\n- Flex Consumption: быстрее старт, виртуальная сеть, always ready экземпляры.\n- Premium: прогретые инстансы, дороже.\n\n## Заметки\n\nТриггеры по таймеру удобно использовать для ночных синхронизаций. Секреты хранить в Key Vault, не в настройках."
+      "aliases": ["Azure Functions", "serverless functions"],
+      "body": "# Azure Functions\n\nFor webhooks we use the consumption plan: you pay per call, but there is a cold start after idle time.\n\n## Plans\n\n- Consumption: cheapest, cold start of up to several seconds.\n- Flex Consumption: faster start, virtual network, always ready instances.\n- Premium: pre-warmed instances, more expensive.\n\n## Notes\n\nTimer triggers are handy for nightly synchronizations. Keep secrets in Key Vault, not in app settings."
     },
     {
       "path": "/topics/database-migration.md",
       "type": "topic",
-      "summary": "Миграция базы данных на новую версию PostgreSQL, схема через Flyway",
+      "summary": "Database migration to a new PostgreSQL version, schema managed with Flyway",
       "tags": ["database", "migration"],
-      "body": "# Миграция базы данных\n\nПереносим базу на новую версию PostgreSQL. Схему ведём через Flyway и переписываем старые скрипты, потому что прежний инструмент не поддерживается.\n\n## Риски\n\n- Кастомные типы и расширения.\n- Права доступа с уникальными ролями.\n- Большие таблицы больше 5000 партиций."
+      "body": "# Database migration\n\nWe are moving the database to a new PostgreSQL version. The schema is managed with Flyway and the old scripts are rewritten, because the previous tool is no longer supported.\n\n## Risks\n\n- Custom types and extensions.\n- Access rights with unique roles.\n- Large tables with more than 5000 partitions."
     },
     {
       "path": "/lists/shopping.md",
       "type": "list",
-      "summary": "Список покупок",
-      "body": "# Покупки\n\n- [ ] молоко\n- [ ] хлеб\n- [x] кофе\n- [ ] яблоки"
+      "summary": "Shopping list",
+      "body": "# Shopping\n\n- [ ] milk\n- [ ] bread\n- [x] coffee\n- [ ] apples"
     },
     {
       "path": "/ideas/bookshop-app.md",
       "type": "idea",
-      "summary": "Идея приложения Bookshop для книжного магазина: синхронизация остатков, хостинг на Azure",
+      "summary": "Bookshop app idea: stock synchronization, hosting on Azure",
       "tags": ["idea", "bookshop"],
-            "body": "# Приложение Bookshop\n\nСинхронизация остатков между складом и магазином. Бэкенд на Azure, хостинг в Container Apps. Монетизация подпиской."
+      "body": "# Bookshop app\n\nSynchronize stock between the warehouse and the store. Backend on Azure, hosted in Container Apps. Monetized by subscription."
     },
     {
       "path": "/people/maria-orlova.md",
       "type": "person",
-      "summary": "Мария Орлова, дизайнер мобильного приложения",
-      "aliases": ["Maria Orlova"],
-      "body": "# Мария Орлова\n\nДизайнер мобильного приложения. Встречи по вторникам в 10:00. Предпочитает короткие письма."
+      "summary": "Maria Orlova, mobile app designer",
+      "aliases": ["M. Orlova"],
+      "body": "# Maria Orlova\n\nMobile app designer. Meetings on Tuesdays at 10:00. Prefers short emails."
     },
     {
       "path": "/topics/docker-tips.md",
@@ -60,41 +60,41 @@
     {
       "path": "/topics/german-vocabulary.md",
       "type": "topic",
-      "summary": "Немецкие слова: Fahrkarte и Bürgersteig, как спросить дорогу",
-      "body": "# Deutsch\n\nFahrkarte kaufen значит купить билет. Bürgersteig это тротуар, а Straßenbahn трамвай. Спросить дорогу можно фразой Entschuldigung, wo ist die Haltestelle."
+      "summary": "German words: Fahrkarte and Bürgersteig, how to ask for directions",
+      "body": "# Deutsch\n\nFahrkarte kaufen means to buy a ticket. Bürgersteig is the sidewalk and Straßenbahn is the tram. To ask for directions say: Entschuldigung, wo ist die Haltestelle."
     },
     {
       "path": "/projects/chat-assistant.md",
       "type": "project",
-      "summary": "Chat assistant: чат-ассистент на FastAPI и React",
+      "summary": "Chat assistant built on FastAPI and React",
       "tags": ["ai"],
-      "body": "# Chat assistant\n\nЧат-ассистент для внутренних вопросов. Бэкенд FastAPI, фронтенд React. Промпты и инструкции хранятся в YAML-файлах, база знаний подключается как MCP-сервер поверх локального векторного индекса."
+      "body": "# Chat assistant\n\nA chat assistant for internal questions. Backend FastAPI, frontend React. Prompts and instructions are stored in YAML files, the knowledge base is attached as an MCP server on top of a local vector index."
     }
   ],
   "queries": [
-    {"q": "azure функции", "expect": "/topics/azure-functions.md"},
     {"q": "azure functions", "expect": "/topics/azure-functions.md"},
-    {"q": "что я решил по хранилищу", "expect": "/projects/mcp-memory.md"},
-    {"q": "sqlite markdown экспорт", "expect": "/projects/mcp-memory.md"},
+    {"q": "serverless functions", "expect": "/topics/azure-functions.md"},
+    {"q": "what did I decide about storage", "expect": "/projects/mcp-memory.md"},
+    {"q": "sqlite markdown export", "expect": "/projects/mcp-memory.md"},
     {"q": "flyway", "expect": "/topics/database-migration.md"},
-    {"q": "миграция postgresql", "expect": "/topics/database-migration.md"},
-    {"q": "купить молоко", "expect": "/lists/shopping.md"},
-    {"q": "bookshop остатки", "expect": "/ideas/bookshop-app.md"},
+    {"q": "postgresql migration", "expect": "/topics/database-migration.md"},
+    {"q": "buy milk", "expect": "/lists/shopping.md"},
+    {"q": "bookshop stock", "expect": "/ideas/bookshop-app.md"},
     {"q": "maria orlova", "expect": "/people/maria-orlova.md"},
-    {"q": "орлов", "expect": "/people/maria-orlova.md"},
+    {"q": "orlov", "expect": "/people/maria-orlova.md"},
     {"q": "azrue", "expect": "/topics/azure-functions.md", "approx": true},
     {"q": "docker compose", "expect": "/topics/docker-tips.md"},
     {"q": "snake_case", "expect": "/topics/docker-tips.md"},
-    {"q": "yaml промпты", "expect": "/projects/chat-assistant.md"},
+    {"q": "yaml prompts", "expect": "/projects/chat-assistant.md"},
     {"q": "fahrkarte kaufen", "expect": "/topics/german-vocabulary.md"},
     {"q": "bürgersteig", "expect": "/topics/german-vocabulary.md"},
-    {"q": "стек пользователя", "expect": "/profile.md"},
+    {"q": "user stack", "expect": "/profile.md"},
     {"q": "cold start", "expect": "/topics/azure-functions.md"},
-    {"q": "flex consumption | premium план", "expect": "/topics/azure-functions.md"},
+    {"q": "flex consumption | premium plan", "expect": "/topics/azure-functions.md"},
     {"q": "fastapi", "expect": "/projects/chat-assistant.md"},
-    {"q": "вебхуки", "expect": "/topics/azure-functions.md"},
-    {"q": "память для агента", "expect": "/projects/mcp-memory.md"},
-    {"q": "хостинг azure -bookshop", "expect": "/projects/mcp-memory.md", "not": "/ideas/bookshop-app.md", "anyRank": true},
+    {"q": "webhooks", "expect": "/topics/azure-functions.md"},
+    {"q": "memory for agents", "expect": "/projects/mcp-memory.md"},
+    {"q": "azure hosting -bookshop", "expect": "/projects/mcp-memory.md", "not": "/ideas/bookshop-app.md", "anyRank": true},
     {"q": "\"always ready\"", "expect": "/topics/azure-functions.md"}
   ]
 }
