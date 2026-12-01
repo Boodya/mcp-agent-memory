@@ -1,0 +1,75 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        goarch: [amd64, arm64]
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/go.mod
+      - name: Build mcp-memory.exe
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          $version = (git describe --tags --always --dirty)
+          New-Item -ItemType Directory -Force dist | Out-Null
+          go build -trimpath -ldflags "-s -w -X main.version=$version" -o dist/mcp-memory.exe ./mcp-memory
+      - name: Smoke test
+        if: matrix.goarch == 'amd64'
+        run: ./dist/mcp-memory.exe version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcp-memory-windows-${{ matrix.goarch }}
+          path: src/dist/mcp-memory.exe
+          if-no-files-found: error
+
+  # Rolling "latest" pre-release: always holds the newest main build (v* tags are handled by release.yml).
+  publish-latest:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-latest
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Zip binaries
+        run: |
+          mkdir out
+          for d in artifacts/mcp-memory-windows-*; do
+            (cd "$d" && zip -q "../../out/$(basename "$d").zip" mcp-memory.exe)
+          done
+          (cd out && sha256sum *.zip > checksums.txt)
+          ls -l out
+      - name: Update latest release
+        run: |
+          gh release delete latest --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create latest out/* --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Latest build (main @ ${GITHUB_SHA::7})" \
+            --notes "Automatic Windows build of the current main branch (commit $GITHUB_SHA). Stable releases are the v* tags."
