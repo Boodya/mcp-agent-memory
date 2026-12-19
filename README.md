@@ -6,7 +6,7 @@
 Personal long-term memory for LLM agents, as an [MCP](https://modelcontextprotocol.io) server. One binary, one SQLite file, no cloud, no LLM on the server side. Works with any MCP client: GitHub Copilot, Claude, Cursor, Codex and others.
 
 - Markdown notes with sections, tags and aliases, found by full-text search (BM25, Russian and English stemming, typo tolerance).
-- 7 small tools and compact answers to keep token use low.
+- 8 small tools and compact answers to keep token use low.
 - Optimistic locking, secret detection, soft delete, markdown export, backups.
 
 ## Quick start: connect it to your LLM client
@@ -211,11 +211,28 @@ or in Claude Code: `claude mcp add --transport http memory http://127.0.0.1:8765
 
 The token lives in the data directory (`mcp-memory token` prints it). Data directory: `~/.mcp-memory` (`--data` or `MCP_MEMORY_HOME` to change it); the database is `memory.db`. To put the SQLite file anywhere, pass `--db PATH` (or `MCP_MEMORY_DB`); the token and backups then live in that file's folder. `install` passes `--db` / `--data` on to the client config, so for example `mcp-memory install vscode --db D:\notes\memory.db --apply` makes the client run `mcp-memory stdio --db D:\notes\memory.db`.
 
+## Web UI
+
+`mcp-memory serve` also serves a browser interface at `http://127.0.0.1:8765/ui/`, embedded in the same binary: browse by type, folder and tag, search (the same engine the agents use), read notes rendered as markdown, and see how notes link to each other (backlinks, a graph, unlinked and broken links).
+
+```
+mcp-memory serve
+mcp-memory ui          # opens the browser already signed in (the token travels in the URL fragment, never to the server)
+```
+
+By default you sign in with the server token (`mcp-memory token`). To use a login and password instead, for example on a public host, run `mcp-memory ui-passwd --user NAME` and type the password on stdin (it is never taken from the command line). Only a salted PBKDF2 hash is stored, in `ui-credentials.json` in the data directory; once set, it is the only way into the UI, failed attempts are rate-limited per client address, and changing the password signs everyone out. `--clear` removes it. `Ctrl+K` opens quick search. The UI is read-only and changes nothing about how notes are stored: links are derived from the markdown, either `[text](/projects/x.md#section)` or `[[Title]]` (a path, title or alias). A note that links to nothing is fine. `--no-ui` turns the interface off. Design notes: [docs/web-ui-design.md](docs/web-ui-design.md).
+
+The `get_link` tool returns the UI address of a note (or of one section), so you can ask the assistant in chat for a link to a report and open it. The origin comes from `--public-url` (or `$MCP_MEMORY_PUBLIC_URL`); without it, it is taken from the `Host` and `X-Forwarded-Proto` headers of the request, which a reverse proxy such as Caddy sets.
+
+On a public host the UI is exposed only if your reverse proxy forwards `/ui/*`. Note bodies are treated as untrusted: raw HTML is not rendered, output is sanitized, and a strict Content-Security-Policy blocks external images and scripts.
+
 ## Commands
 
 | Command | |
 |---|---|
-| `serve`, `stdio` | run the server over HTTP or stdio (`--canary WORD` adds a code word to the server instructions to test which clients deliver them) |
+| `serve`, `stdio` | run the server over HTTP or stdio (`--canary WORD` adds a code word to the server instructions to test which clients deliver them; `--no-ui` skips the web UI) |
+| `ui` | open the web UI of a running server in the browser, signed in (`--print` prints the URL instead) |
+| `ui-passwd --user NAME` | set the web UI login; the password is read from stdin or `MCP_MEMORY_UI_PASSWORD` (`--clear` removes it) |
 | `install <client>` | print or write client configuration |
 | `export --out DIR` | all notes as `.md` files with YAML front matter |
 | `import DIR [--map FILE] [--dry-run] [--overwrite]` | import a folder of legacy markdown notes (`**Last updated:**` / `**Tags:**` header): maps folders to `/people`, `/projects`, `/areas`, `/topics`, ...; splits notes over 20 KB along headings; rewrites links between notes; redacts secrets; keeps original timestamps. Safe to re-run (existing notes are skipped, `--overwrite` refreshes them). `--map` is a JSON file with `skip` and per-note `notes` overrides (`path`, `type`, `summary`, `tags`, `aliases`) |
@@ -233,5 +250,7 @@ Claude web and mobile need a public HTTPS endpoint. This build is local-first: r
 cd src
 go test ./...
 ```
+
+The web UI is plain ES modules in `src/internal/webui/static` (no build step for the Go binary). Its third-party libraries are bundled once into `static/vendor`; to update them run `npm install && npm run build` in `src/internal/webui/vendor-src` and commit the result (see [THIRD_PARTY.md](src/internal/webui/THIRD_PARTY.md)).
 
 Search quality is guarded by `src/internal/search/search_test.go` over [src/testdata/golden.json](src/testdata/golden.json): add real misses from `mcp-memory misses` there.

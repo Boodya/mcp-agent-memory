@@ -1,0 +1,16 @@
+{
+  "name": "mcp-memory-ui-vendor",
+  "private": true,
+  "type": "module",
+  "description": "Bundles the third-party libraries of the web UI into ../static/vendor. Only needed to update them: the Go build embeds the committed output.",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": {
+    "preact": "10.26.4",
+    "htm": "3.1.1",
+    "markdown-it": "14.1.0",
+    "dompurify": "3.2.4",
+    "highlight.js": "11.11.1",
+    "d3-force": "3.0.0"
+  },
+  "devDependencies": { "esbuild": "0.25.0" }
+}

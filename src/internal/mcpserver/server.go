@@ -23,6 +23,9 @@ type Config struct {
 	// Canary, if set, is added to the server instructions so you can check
 	// which clients deliver them to the model (see docs, section 11).
 	Canary string
+	// PublicURL is the externally visible origin (https://host) used by get_link.
+	// If empty, it is taken from the Host / X-Forwarded-* headers of the request.
+	PublicURL string
 }
 
 const serverInstructions = `Personal long-term memory of the user (notes, lists, project context, preferences). Use it when the user asks to remember or recall something, or when their past context would help.

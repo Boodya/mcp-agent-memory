@@ -4,3 +4,5 @@
 *.db-wal
 *.db-shm
 .vscode/
+# local VPS redeploy script (contains server address and key path)
+*.local.ps1

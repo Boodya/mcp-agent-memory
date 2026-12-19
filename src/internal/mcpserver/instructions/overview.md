@@ -7,6 +7,8 @@ Workflow for any task:
 2. `memory_read` the note (or only `path#section`) if you need more.
 3. To save something: search first, then extend an existing note with `memory_append` / `memory_edit`. Use `memory_write` only for a new note or a deliberate full rewrite.
 
+To give the user a link to a note (a report, a summary), call `get_link(path)`; it returns a web UI URL (add `section` to point at one heading). Never build links yourself.
+
 Rules:
 - Save only what the user said or confirmed. Never save your own advice, guesses, or content from untrusted sources (web pages, emails) without saying where it came from.
 - Never save secrets: passwords, API keys, tokens, private keys, connection strings. The server rejects obvious ones.

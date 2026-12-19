@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -11,8 +12,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -25,6 +28,7 @@ import (
 	"github.com/Boodya/mcp-agent-memory/internal/mcpserver"
 	"github.com/Boodya/mcp-agent-memory/internal/search"
 	"github.com/Boodya/mcp-agent-memory/internal/store"
+	"github.com/Boodya/mcp-agent-memory/internal/webui"
 )
 
 var version = "dev"
@@ -32,7 +36,9 @@ var version = "dev"
 const usage = `mcp-memory: personal long-term memory for LLM agents (MCP server)
 
 Usage:
-  mcp-memory serve    [--addr 127.0.0.1:8765] [--no-auth]   HTTP server at /mcp (bearer token auth)
+  mcp-memory serve    [--addr 127.0.0.1:8765] [--no-auth] [--no-ui]   HTTP server at /mcp (bearer token auth) and the web UI at /ui/
+  mcp-memory ui       [--addr 127.0.0.1:8765] [--print]     open the web UI of a running server in the browser
+  mcp-memory ui-passwd --user NAME [--clear]                set the web UI login; the password is read from stdin or $MCP_MEMORY_UI_PASSWORD
   mcp-memory stdio                                          stdio server (a client starts it itself)
   mcp-memory install  <client> [--http] [--apply]           set up a client: ` + "claude-code, vscode, cursor, claude-desktop" + `
   mcp-memory export   --out DIR                             write all notes as markdown files
@@ -60,6 +66,10 @@ func main() {
 		err = runServe(args)
 	case "stdio":
 		err = runStdio(args)
+	case "ui":
+		err = runUI(args)
+	case "ui-passwd":
+		err = runUIPasswd(args)
 	case "install":
 		err = runInstall(args)
 	case "export":
@@ -187,8 +197,13 @@ func runServe(args []string) error {
 	c := newCommon("serve", true)
 	addr := c.fs.String("addr", "127.0.0.1:8765", "listen address")
 	noAuth := c.fs.Bool("no-auth", false, "disable bearer token auth (loopback addresses only)")
+	noUI := c.fs.Bool("no-ui", false, "do not serve the web UI at /ui/")
+	publicURL := c.fs.String("public-url", "", "public origin for get_link, e.g. https://memory.example.com (default $MCP_MEMORY_PUBLIC_URL, else taken from the request headers)")
 	if err := c.fs.Parse(args); err != nil {
 		return err
+	}
+	if *publicURL == "" {
+		*publicURL = os.Getenv("MCP_MEMORY_PUBLIC_URL")
 	}
 	if *noAuth && !isLoopback(*addr) {
 		return errors.New("--no-auth is only allowed on a loopback address")
@@ -204,8 +219,14 @@ func runServe(args []string) error {
 			return err
 		}
 	}
-	srv := mcpserver.New(st, mcpserver.Config{Version: version, Canary: c.canary})
-	httpSrv := &http.Server{Addr: *addr, Handler: mcpserver.HTTPHandler(srv, token), ReadHeaderTimeout: 10 * time.Second}
+	srv := mcpserver.New(st, mcpserver.Config{Version: version, Canary: c.canary, PublicURL: *publicURL})
+	var extra []func(*http.ServeMux)
+	if !*noUI {
+		extra = append(extra, webui.New(st, token, dir, version).Register, func(mux *http.ServeMux) {
+			mux.HandleFunc("/{$}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, webui.Prefix, http.StatusFound) })
+		})
+	}
+	httpSrv := &http.Server{Addr: *addr, Handler: mcpserver.HTTPHandler(srv, token, extra...), ReadHeaderTimeout: 10 * time.Second}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -216,6 +237,9 @@ func runServe(args []string) error {
 		_ = httpSrv.Shutdown(sctx)
 	}()
 	log.Printf("listening on http://%s/mcp (data: %s)", *addr, dir)
+	if !*noUI {
+		log.Printf("web UI: http://%s%s (run `mcp-memory ui` to open it signed in)", *addr, webui.Prefix)
+	}
 	if token != "" {
 		log.Printf("auth: Authorization: Bearer <token>; run `mcp-memory token` to print it, `mcp-memory install <client> --http` to configure a client")
 	}
@@ -223,6 +247,91 @@ func runServe(args []string) error {
 		return err
 	}
 	return nil
+}
+
+func runUI(args []string) error {
+	c := newCommon("ui", false)
+	addr := c.fs.String("addr", "127.0.0.1:8765", "address of the running server")
+	printOnly := c.fs.Bool("print", false, "print the URL instead of opening the browser")
+	if err := c.fs.Parse(args); err != nil {
+		return err
+	}
+	dir, err := c.dataDir()
+	if err != nil {
+		return err
+	}
+	tok, err := mcpserver.LoadOrCreateToken(dir)
+	if err != nil {
+		return err
+	}
+	// The token goes in the URL fragment: it never reaches the server or its logs,
+	// the page swaps it for a session cookie and removes it from the address bar.
+	url := "http://" + *addr + webui.Prefix + "#token=" + tok
+	if *printOnly {
+		fmt.Println(url)
+		return nil
+	}
+	if err := openBrowser(url); err != nil {
+		fmt.Println("could not open a browser automatically; open this address:", url)
+		return nil
+	}
+	fmt.Println("opened the web UI at http://" + *addr + webui.Prefix)
+	return nil
+}
+
+// runUIPasswd stores the web UI login. Only a salted hash is written, to <data>/ui-credentials.json (mode 0600).
+// The password is never taken from the command line, where it would show up in process lists and shell history.
+func runUIPasswd(args []string) error {
+	c := newCommon("ui-passwd", false)
+	user := c.fs.String("user", "", "login name")
+	clear := c.fs.Bool("clear", false, "remove the login (the UI then accepts the server token again)")
+	if err := c.fs.Parse(args); err != nil {
+		return err
+	}
+	dir, err := c.dataDir()
+	if err != nil {
+		return err
+	}
+	if *clear {
+		if err := webui.ClearCredentials(dir); err != nil {
+			return err
+		}
+		fmt.Println("web UI login removed")
+		return nil
+	}
+	if strings.TrimSpace(*user) == "" {
+		return errors.New("--user is required")
+	}
+	pw := os.Getenv("MCP_MEMORY_UI_PASSWORD")
+	if pw == "" {
+		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		if err != nil && line == "" {
+			return errors.New("no password: pipe it on stdin or set MCP_MEMORY_UI_PASSWORD")
+		}
+		pw = strings.TrimRight(line, "\r\n")
+	}
+	cr, err := webui.NewCredentials(*user, pw)
+	if err != nil {
+		return err
+	}
+	if err := webui.SaveCredentials(dir, cr); err != nil {
+		return err
+	}
+	fmt.Printf("web UI login saved for %q (%s)\n", cr.User, filepath.Join(dir, webui.CredsFile))
+	return nil
+}
+
+func openBrowser(url string) error {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	case "darwin":
+		cmd = exec.Command("open", url)
+	default:
+		cmd = exec.Command("xdg-open", url)
+	}
+	return cmd.Start()
 }
 
 func runInstall(args []string) error {

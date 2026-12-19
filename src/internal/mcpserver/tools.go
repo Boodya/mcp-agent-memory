@@ -108,6 +108,12 @@ func (s *server) register(srv *mcp.Server) {
 		Description: "Soft-delete a note. Only when the user asks.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(true), OpenWorldHint: ptr(false)},
 	}, s.memoryDelete)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "get_link",
+		Description: "Get the web UI link to a note (or one section) so the user can open it in a browser. " +
+			"Use when the user asks for a link to a note, report or summary. Give the link as is.",
+		Annotations: ro,
+	}, s.getLink)
 }
 
 func (s *server) getInstructions(ctx context.Context, req *mcp.CallToolRequest, in instructionsIn) (*mcp.CallToolResult, any, error) {

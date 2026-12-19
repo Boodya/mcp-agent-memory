@@ -35,14 +35,15 @@ docs/, README.md, .github/   stay in the repository root
 | 1 | Analyzer + chunker | Shared pipeline for the index and the query, unit tests |
 | 2 | Store | Schema, notes, chunks, optimistic locking, soft delete, events |
 | 3 | Search | Stages 1-5, ranking, diversification, snippets, `approx`, did-you-mean |
-| 4 | MCP tools | 7 tools, dense responses, `get_instructions` reminder, canary |
+| 4 | MCP tools | 8 tools, dense responses, `get_instructions` reminder, canary |
 | 5 | Transport | stdio and HTTP with a token, DNS rebinding protection |
 | 6 | Golden set | Recall@5, MRR, share of zero-result queries as a test, regression threshold |
 | 7 | Distribution | `install`, `export`, `backup`, GoReleaser, GitHub Actions, Dockerfile, README |
+| 8 | Web UI | Read-only browser interface embedded in `serve`: notes, search, rendered markdown, link graph. Design: [web-ui-design.md](./web-ui-design.md) |
 
 ## Status
 
-Stages 0-7 are implemented (the MVP and most of phase 1 from the design doc). Differences from the docs:
+Stages 0-8 are implemented (the MVP and most of phase 1 from the design doc). Differences from the docs:
 
 - Model-facing text (tool schemas, `instructions`, `get_instructions`) is in English.
 - The `get_instructions` reminder lives in process memory: once per MCP session.

@@ -57,7 +57,7 @@ func TestToolsAndInstructions(t *testing.T) {
 		t.Fatalf("instructions (%d chars): %s", len(instr), instr)
 	}
 	tools, err := cs.ListTools(ctx, nil)
-	if err != nil || len(tools.Tools) != 7 {
+	if err != nil || len(tools.Tools) != 8 {
 		t.Fatalf("tools: %v %v", len(tools.Tools), err)
 	}
 	schemaChars := 0

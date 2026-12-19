@@ -16,7 +16,7 @@ Focus: a small set of tools, every response cheap in tokens, and full-text searc
 
 ---
 
-## 2. Toolset (7 tools)
+## 2. Toolset (8 tools)
 
 Fewer tools means fewer tokens in schemas and less confusion for the model. Listing and search are merged: `memory_search` without a query works as a list.
 
@@ -29,12 +29,13 @@ Fewer tools means fewer tokens in schemas and less confusion for the model. List
 | 5 | `memory_append(path, text, if_version)` | Append to the end (or to a section) | version |
 | 6 | `memory_edit(path, old, new, if_version)` | Targeted string replacement | version |
 | 7 | `memory_delete(path, if_version)` | Soft delete | confirmation |
+| 8 | `get_link(path, section?)` | Web UI link to a note or one section, for the user to open in a browser | URL |
 
 Optionally later: `memory_move(path, new_path)`. For now, renaming is done as write+delete.
 
 ### 2.1 Schemas: what they cost
 
-Goal: all seven schemas together ≤ ~1200 tokens. Rules:
+Goal: all eight schemas together ≤ ~1200 tokens. Rules:
 - A tool description is 1-2 sentences. A parameter description is at most one phrase.
 - Rules that must take effect are written right here (layer 1 from v0.1), but in telegraphic style.
 - Optional parameters have sensible defaults so that the model does not fill them in.
