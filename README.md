@@ -224,6 +224,8 @@ By default you sign in with the server token (`mcp-memory token`). To use a logi
 
 The `get_link` tool returns the UI address of a note (or of one section), so you can ask the assistant in chat for a link to a report and open it. The origin comes from `--public-url` (or `$MCP_MEMORY_PUBLIC_URL`); without it, it is taken from the `Host` and `X-Forwarded-Proto` headers of the request, which a reverse proxy such as Caddy sets.
 
+The UI is an installable web app (PWA): over HTTPS, Chrome on Android offers **Install app** in its menu, and the UI then opens full screen from the home screen like any other app. The service worker caches only the public static files (scripts, styles, icons); notes and API responses are never stored on the device.
+
 On a public host the UI is exposed only if your reverse proxy forwards `/ui/*`. Note bodies are treated as untrusted: raw HTML is not rendered, output is sanitized, and a strict Content-Security-Policy blocks external images and scripts.
 
 ## Commands

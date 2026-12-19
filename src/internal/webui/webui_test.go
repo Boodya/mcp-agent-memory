@@ -189,6 +189,61 @@ func TestStaticAndHeaders(t *testing.T) {
 	}
 }
 
+func TestInstallable(t *testing.T) {
+	ts, _ := newTestServer(t, testToken)
+	// The browser fetches the manifest, the service worker and the icons without credentials.
+	resp, err := http.Get(ts.URL + "/ui/manifest.webmanifest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "application/manifest+json" {
+		t.Fatalf("manifest: %d %s", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+	var m struct {
+		StartURL string `json:"start_url"`
+		Scope    string `json:"scope"`
+		Display  string `json:"display"`
+		Icons    []struct {
+			Src, Sizes, Purpose string
+		} `json:"icons"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
+		t.Fatal(err)
+	}
+	if m.Display != "standalone" || !strings.HasPrefix(m.StartURL, m.Scope) || m.Scope != "/ui/" {
+		t.Errorf("manifest: %+v", m)
+	}
+	var has192, has512, hasMask bool
+	for _, ic := range m.Icons {
+		r, err := http.Get(ts.URL + ic.Src)
+		if err != nil || r.StatusCode != 200 {
+			t.Errorf("icon %s not served", ic.Src)
+			continue
+		}
+		r.Body.Close()
+		has192 = has192 || ic.Sizes == "192x192"
+		has512 = has512 || ic.Sizes == "512x512"
+		hasMask = hasMask || ic.Purpose == "maskable"
+	}
+	if !has192 || !has512 || !hasMask {
+		t.Errorf("icons: 192=%v 512=%v maskable=%v", has192, has512, hasMask)
+	}
+	sw, err := http.Get(ts.URL + "/ui/sw.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sw.Body.Close()
+	if sw.StatusCode != 200 || !strings.HasPrefix(sw.Header.Get("Content-Type"), "text/javascript") {
+		t.Errorf("service worker: %d %s", sw.StatusCode, sw.Header.Get("Content-Type"))
+	}
+	for _, want := range []string{"manifest-src 'self'", "worker-src 'self'"} {
+		if !strings.Contains(sw.Header.Get("Content-Security-Policy"), want) {
+			t.Errorf("CSP lacks %q", want)
+		}
+	}
+}
+
 func TestNoAuthMode(t *testing.T) {
 	ts, _ := newTestServer(t, "")
 	if resp, out := get(t, ts, "/ui/api/notes", nil); resp.StatusCode != 200 || out["notes"] == nil {

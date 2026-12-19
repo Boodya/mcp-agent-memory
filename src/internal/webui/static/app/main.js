@@ -11,6 +11,7 @@ import { Notes } from './views/notes.js';
 import { Note } from './views/note.js';
 import { GraphView } from './views/graph.js';
 import { SearchView } from './views/search.js';
+import { registerPwa } from './pwa.js';
 
 function FolderNode({ node, depth, open, toggle, active }) {
   const kids = [...node.kids.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -133,4 +134,5 @@ function App() {
 }
 
 installLinkHandler();
+registerPwa();
 render(html`<${App} />`, document.getElementById('app'));

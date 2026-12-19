@@ -24,6 +24,7 @@ The memory stays exactly as flexible as it is. The UI changes **nothing** in the
 - Strict CSP: scripts and styles only from `self`, **no external images** (a note written by an agent could otherwise phone home through an image URL when you open it), no framing, no inline script.
 - Note bodies are untrusted input: markdown-it with raw HTML disabled, then DOMPurify.
 - Libraries are vendored and embedded: no CDN, works offline, one binary.
+- Installable (PWA): `manifest.webmanifest`, `sw.js` and the icons in `static/img/` are public static files (a browser fetches them without the session cookie). The service worker (scope `/ui/`) caches only the app shell and static assets, network first so a deploy shows up at once; it never touches `/ui/api/`, so no note content is stored on the device. CSP adds `manifest-src` and `worker-src` for `self`. The icon is regenerated from `static/img/icon.svg` (PNG sizes 192/512, a full-bleed maskable 512 and a 180 px Apple touch icon).
 
 ## Link extraction rules
 
