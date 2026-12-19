@@ -66,7 +66,7 @@ export function GraphView({ query }) {
       ${focus ? html`<span class="check">Around <b>${(ix.byPath.get(focus) || {}).title || focus}</b>
         <select class="select" value=${depth} onChange=${(e) => setFocus(focus, e.target.value)} aria-label="Hops">${[1, 2, 3].map((d) => html`<option value=${d}>${d} hop${d > 1 ? 's' : ''}</option>`)}</select>
         <button class="btn" type="button" onClick=${() => setFocus('')}>Show all</button></span>` : ''}
-      <div style="position:relative;margin-left:auto">
+      <div class="gfind" style="position:relative">
         <input class="input" type="search" placeholder="Find a note…" value=${find} onInput=${(e) => setFind(e.target.value)} aria-label="Find a note in the graph" />
         ${found.length > 0 && html`<div class="card" style="position:absolute;right:0;top:36px;width:280px;z-index:6;box-shadow:var(--shadow)"><ul class="list">${found.map((n) => html`<li>
           <a class="item" href="#" onClick=${(e) => { e.preventDefault(); setSelected(n.path); setFind(''); }}><${TypeDot} type=${n.type} /><div class="body"><div class="ttl">${n.title}</div></div></a></li>`)}</ul></div>`}

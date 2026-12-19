@@ -94,27 +94,50 @@ export function GraphCanvas({ nodes, edges, selected, focus, labels = 'auto', on
     loop();
 
     const toWorld = (px, py) => [(px - s.tx) / s.k, (py - s.ty) / s.k];
-    const pick = (px, py) => {
+    const pick = (px, py, slop = 5) => {
       const [wx, wy] = toWorld(px, py);
       let best = null, bd = Infinity;
       for (const n of s.nodes) {
         const d = Math.hypot(n.x - wx, n.y - wy) - n.r;
-        if (d < 5 / s.k && d < bd) { best = n; bd = d; }
+        if (d < slop / s.k && d < bd) { best = n; bd = d; }
       }
       return best;
     };
     const rel = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     let moved = 0;
+    // Two fingers pinch-zoom around their midpoint; a finger needs a bigger hit area than a mouse.
+    const ptrs = new Map();
+    let pinch = null;
+    const startPinch = () => {
+      const [a, b] = [...ptrs.values()];
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, k: s.k, wx: (mx - s.tx) / s.k, wy: (my - s.ty) / s.k };
+    };
     const down = (e) => {
       cv.setPointerCapture(e.pointerId);
       const [px, py] = rel(e);
+      ptrs.set(e.pointerId, [px, py]);
+      if (ptrs.size === 2) {
+        if (s.drag) { s.drag.fx = null; s.drag.fy = null; s.sim.alphaTarget(0); }
+        s.drag = null; s.pan = null; moved = 99;
+        startPinch();
+        return;
+      }
       moved = 0;
-      const n = pick(px, py);
+      const n = pick(px, py, e.pointerType === 'touch' ? 16 : 5);
       if (n) { s.drag = n; n.fx = n.x; n.fy = n.y; s.sim.alphaTarget(0.25).restart(); }
       else s.pan = { x: px, y: py, tx: s.tx, ty: s.ty };
     };
     const move = (e) => {
       const [px, py] = rel(e);
+      if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [px, py]);
+      if (pinch && ptrs.size >= 2) {
+        const [a, b] = [...ptrs.values()];
+        const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+        s.k = Math.min(5, Math.max(0.1, pinch.k * (Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d)));
+        s.tx = mx - pinch.wx * s.k; s.ty = my - pinch.wy * s.k;
+        mark(); return;
+      }
       if (s.drag) {
         moved++;
         const [wx, wy] = toWorld(px, py);
@@ -132,6 +155,8 @@ export function GraphCanvas({ nodes, edges, selected, focus, labels = 'auto', on
     };
     const up = (e) => {
       cv.releasePointerCapture(e.pointerId);
+      ptrs.delete(e.pointerId);
+      if (pinch) { if (ptrs.size < 2) pinch = null; return; } // lifting a finger after a pinch selects nothing
       const wasNode = s.drag, wasPan = s.pan;
       if (s.drag) { s.drag.fx = null; s.drag.fy = null; s.sim.alphaTarget(0); }
       s.drag = null; s.pan = null;
