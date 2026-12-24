@@ -1,4 +1,4 @@
-// History API router under /ui/. Routes: / , /notes , /note/<path> , /graph , /search
+// History API router under /ui/. Routes: / , /notes , /note/<path> , /graph , /search , /agents
 import { useState, useEffect } from '../vendor/ui.js';
 
 const ROOT = '/ui';
@@ -13,7 +13,7 @@ export function parseLocation(loc = location) {
     try { notePath = '/' + decodeURIComponent(p.slice('/note/'.length)); } catch { notePath = '/' + p.slice('/note/'.length); }
     return { name: 'note', path: notePath, query, hash };
   }
-  const name = { '/': 'home', '/notes': 'notes', '/graph': 'graph', '/search': 'search' }[p] || 'notfound';
+  const name = { '/': 'home', '/notes': 'notes', '/graph': 'graph', '/search': 'search', '/agents': 'agents' }[p] || 'notfound';
   return { name, query, hash };
 }
 
@@ -22,7 +22,7 @@ export function noteHref(path, anchor) {
 }
 
 export function href(name, query = {}) {
-  const base = { home: '/', notes: '/notes', graph: '/graph', search: '/search' }[name];
+  const base = { home: '/', notes: '/notes', graph: '/graph', search: '/search', agents: '/agents' }[name];
   const q = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== '' && v != null));
   return ROOT + base + (q.size ? '?' + q : '');
 }

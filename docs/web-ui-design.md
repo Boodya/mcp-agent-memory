@@ -13,6 +13,7 @@ The memory stays exactly as flexible as it is. The UI changes **nothing** in the
 | Topics and sections | Existing `type`, `tags`, folder segments of `path` | Faceted browsing over fields that already exist |
 | Storage | No new tables. The link graph is rebuilt in memory from `notes` and cached by a cheap fingerprint (`count`, `max(updated_at)`, `sum(version)`) | A personal memory is small; a rebuild is milliseconds; no migration, no drift |
 | Writes | **Read-only in v1.** Editing in v2 would call the same `Put`/`Mutate` with `if_version`, so conflicts with agents are handled by the existing optimistic locking | One writer path |
+| Agents section | The exception: it writes, but only to the hub tables ([agent-hub.md](./agent-hub.md)) | Notes keep their single write path |
 
 ## Serving and security
 

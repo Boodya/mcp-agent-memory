@@ -18,7 +18,7 @@ import (
 )
 
 type instructionsIn struct {
-	Topic string `json:"topic,omitempty" jsonschema:"overview (default), writing, search, lists or types"`
+	Topic string `json:"topic,omitempty" jsonschema:"overview (default), writing, search, lists, types or agents"`
 }
 
 type searchIn struct {
@@ -73,7 +73,7 @@ func (s *server) register(srv *mcp.Server) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "get_instructions",
-		Description: "Detailed rules for using this memory. Call once at the start of a memory session. topic: overview, writing, search, lists, types.",
+		Description: "Detailed rules for using this memory. Call once at the start of a memory session. topic: overview, writing, search, lists, types, agents (the hub for several sessions).",
 		Annotations: ro,
 	}, s.getInstructions)
 	mcp.AddTool(srv, &mcp.Tool{

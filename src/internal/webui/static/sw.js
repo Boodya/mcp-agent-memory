@@ -2,7 +2,7 @@
 // a network. It caches ONLY the public static files (scripts, styles, icons).
 // Notes, search results and everything under /ui/api/ always go to the network
 // and are never stored, so no memory content ends up in a browser cache.
-const CACHE = 'mm-shell-v1';
+const CACHE = 'mm-shell-v2';
 const SHELL = ['/ui/', '/ui/css/app.css', '/ui/app/main.js', '/ui/app/theme.js', '/ui/manifest.webmanifest', '/ui/img/icon-192.png'];
 
 self.addEventListener('install', (e) => {

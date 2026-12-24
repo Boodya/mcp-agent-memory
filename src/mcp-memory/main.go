@@ -23,6 +23,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Boodya/mcp-agent-memory/internal/export"
+	"github.com/Boodya/mcp-agent-memory/internal/hub"
 	"github.com/Boodya/mcp-agent-memory/internal/importer"
 	"github.com/Boodya/mcp-agent-memory/internal/install"
 	"github.com/Boodya/mcp-agent-memory/internal/mcpserver"
@@ -36,10 +37,11 @@ var version = "dev"
 const usage = `mcp-memory: personal long-term memory for LLM agents (MCP server)
 
 Usage:
-  mcp-memory serve    [--addr 127.0.0.1:8765] [--no-auth] [--no-ui]   HTTP server at /mcp (bearer token auth) and the web UI at /ui/
+  mcp-memory serve    [--addr 127.0.0.1:8765] [--no-auth] [--no-ui] [--no-agents]   HTTP server at /mcp (bearer token auth) and the web UI at /ui/
   mcp-memory ui       [--addr 127.0.0.1:8765] [--print]     open the web UI of a running server in the browser
   mcp-memory ui-passwd --user NAME [--clear]                set the web UI login; the password is read from stdin or $MCP_MEMORY_UI_PASSWORD
-  mcp-memory stdio                                          stdio server (a client starts it itself)
+  mcp-memory stdio    [--no-agents]                         stdio server (a client starts it itself)
+  mcp-memory hook     [--url URL] [--agent NAME] [--print-config]   Claude Code hook: wakes an idle session when the agent hub has something for it
   mcp-memory install  <client> [--http] [--apply]           set up a client: ` + "claude-code, vscode, cursor, claude-desktop" + `
   mcp-memory export   --out DIR                             write all notes as markdown files
   mcp-memory import   DIR [--map FILE] [--dry-run] [--overwrite]   import a folder of legacy markdown notes
@@ -70,6 +72,10 @@ func main() {
 		err = runUI(args)
 	case "ui-passwd":
 		err = runUIPasswd(args)
+	case "hook":
+		if err = runHook(args); errors.Is(err, errWake) {
+			os.Exit(2)
+		}
 	case "install":
 		err = runInstall(args)
 	case "export":
@@ -167,6 +173,7 @@ func (c *common) openStore() (*store.Store, string, error) {
 
 func runStdio(args []string) error {
 	c := newCommon("stdio", true)
+	noAgents := c.fs.Bool("no-agents", false, "do not offer the agent hub tools (agent_*, task_*)")
 	if err := c.fs.Parse(args); err != nil {
 		return err
 	}
@@ -177,7 +184,13 @@ func runStdio(args []string) error {
 	defer st.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	srv := mcpserver.New(st, mcpserver.Config{Version: version, Canary: c.canary})
+	cfg := mcpserver.Config{Version: version, Canary: c.canary}
+	if !*noAgents {
+		if cfg.Hub, err = hub.New(st); err != nil {
+			return err
+		}
+	}
+	srv := mcpserver.New(st, cfg)
 	return srv.Run(ctx, &mcp.StdioTransport{})
 }
 
@@ -198,6 +211,7 @@ func runServe(args []string) error {
 	addr := c.fs.String("addr", "127.0.0.1:8765", "listen address")
 	noAuth := c.fs.Bool("no-auth", false, "disable bearer token auth (loopback addresses only)")
 	noUI := c.fs.Bool("no-ui", false, "do not serve the web UI at /ui/")
+	noAgents := c.fs.Bool("no-agents", false, "turn the agent hub off: no agent_* and task_* tools, no Agents section, no triggers")
 	publicURL := c.fs.String("public-url", "", "public origin for get_link, e.g. https://memory.example.com (default $MCP_MEMORY_PUBLIC_URL, else taken from the request headers)")
 	if err := c.fs.Parse(args); err != nil {
 		return err
@@ -219,17 +233,33 @@ func runServe(args []string) error {
 			return err
 		}
 	}
-	srv := mcpserver.New(st, mcpserver.Config{Version: version, Canary: c.canary, PublicURL: *publicURL})
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	cfg := mcpserver.Config{Version: version, Canary: c.canary, PublicURL: *publicURL}
+	ui := webui.New(st, token, dir, version)
+	if !*noAgents {
+		h, err := hub.New(st)
+		if err != nil {
+			return err
+		}
+		cfg.Hub = h
+		secrets := hub.NewSecrets(dir)
+		disp := hub.NewDispatcher(h, secrets, version, *publicURL)
+		ui.EnableHub(h, secrets, disp)
+		done := make(chan struct{})
+		go func() { disp.Run(ctx); close(done) }()
+		defer func() { stop(); <-done }() // before the store closes
+	}
+	srv := mcpserver.New(st, cfg)
 	var extra []func(*http.ServeMux)
 	if !*noUI {
-		extra = append(extra, webui.New(st, token, dir, version).Register, func(mux *http.ServeMux) {
+		extra = append(extra, ui.Register, func(mux *http.ServeMux) {
 			mux.HandleFunc("/{$}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, webui.Prefix, http.StatusFound) })
 		})
 	}
-	httpSrv := &http.Server{Addr: *addr, Handler: mcpserver.HTTPHandler(srv, token, extra...), ReadHeaderTimeout: 10 * time.Second}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	// Requests that wait (agent_inbox, the live agents page) end with the server instead of holding up the shutdown.
+	httpSrv := &http.Server{Addr: *addr, Handler: mcpserver.HTTPHandler(srv, token, extra...), ReadHeaderTimeout: 10 * time.Second,
+		BaseContext: func(net.Listener) context.Context { return ctx }}
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

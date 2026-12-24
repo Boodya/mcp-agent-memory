@@ -163,6 +163,7 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 		"authRequired":  !s.auth.open(),
 		"passwordLogin": s.auth.passwordMode(),
 		"version":       s.version,
+		"hub":           s.hub != nil,
 	})
 }
 

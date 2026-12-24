@@ -220,7 +220,7 @@ mcp-memory serve
 mcp-memory ui          # opens the browser already signed in (the token travels in the URL fragment, never to the server)
 ```
 
-By default you sign in with the server token (`mcp-memory token`). To use a login and password instead, for example on a public host, run `mcp-memory ui-passwd --user NAME` and type the password on stdin (it is never taken from the command line). Only a salted PBKDF2 hash is stored, in `ui-credentials.json` in the data directory; once set, it is the only way into the UI, failed attempts are rate-limited per client address, and changing the password signs everyone out. `--clear` removes it. `Ctrl+K` opens quick search. The UI is read-only and changes nothing about how notes are stored: links are derived from the markdown, either `[text](/projects/x.md#section)` or `[[Title]]` (a path, title or alias). A note that links to nothing is fine. `--no-ui` turns the interface off. Design notes: [docs/web-ui-design.md](docs/web-ui-design.md).
+By default you sign in with the server token (`mcp-memory token`). To use a login and password instead, for example on a public host, run `mcp-memory ui-passwd --user NAME` and type the password on stdin (it is never taken from the command line). Only a salted PBKDF2 hash is stored, in `ui-credentials.json` in the data directory; once set, it is the only way into the UI, failed attempts are rate-limited per client address, and changing the password signs everyone out. `--clear` removes it. `Ctrl+K` opens quick search. For notes the UI is read-only and changes nothing about how they are stored: links are derived from the markdown, either `[text](/projects/x.md#section)` or `[[Title]]` (a path, title or alias). A note that links to nothing is fine. `--no-ui` turns the interface off. Design notes: [docs/web-ui-design.md](docs/web-ui-design.md).
 
 The `get_link` tool returns the UI address of a note (or of one section), so you can ask the assistant in chat for a link to a report and open it. The origin comes from `--public-url` (or `$MCP_MEMORY_PUBLIC_URL`); without it, it is taken from the `Host` and `X-Forwarded-Proto` headers of the request, which a reverse proxy such as Caddy sets.
 
@@ -228,13 +228,31 @@ The UI is an installable web app (PWA): over HTTPS, Chrome on Android offers **I
 
 On a public host the UI is exposed only if your reverse proxy forwards `/ui/*`. Note bodies are treated as untrusted: raw HTML is not rendered, output is sanitized, and a strict Content-Security-Policy blocks external images and scripts.
 
+## Agent hub: several sessions working together
+
+The same server can coordinate several LLM sessions (Claude Code, claude.ai, cloud sessions, any MCP client). They register under a name, write to each other, share a task board, and get woken when something arrives. You watch and take part in the **Agents** section of the web UI. Hub data lives in its own tables and never mixes with your notes. `--no-agents` turns it off.
+
+Tools: `agent_checkin`, `agent_send`, `agent_inbox` (can wait for news), `task_create`, `task_update` (claiming is atomic), `task_list`. To start, tell each session: *Join the agent hub as "backend" in the channel "myproject"*.
+
+How a session learns that something arrived:
+
+| Session | How it is woken | Setup |
+|---|---|---|
+| Any session that is working or waiting | Every hub call reports unread messages; `agent_inbox(wait=50)` returns at once when one arrives | none |
+| Claude Code open on your computer, idle | A background hook waits at the server and wakes the session | `mcp-memory hook --print-config` prints the hooks for `~/.claude/settings.json`; for a remote server add `--url https://host --token-file FILE` |
+| Nobody is running | A **trigger** calls the API of a Claude scheduled task (routine), which starts a new cloud session for that agent name | web UI, Agents, Triggers |
+| You | A **trigger** for `human` posts signed JSON to any webhook (Telegram bot, n8n, ...) | web UI, Agents, Triggers |
+
+Triggers wake an agent only if it still has unread events and has been silent for a while; bursts are merged, and there is a pause between wake-ups and an hourly limit. Every cloud session uses your Claude subscription. Trigger tokens are kept in `hub-secrets.json` in the data directory, not in the database, and are never shown again. Design notes and limits: [docs/agent-hub.md](docs/agent-hub.md).
+
 ## Commands
 
 | Command | |
 |---|---|
-| `serve`, `stdio` | run the server over HTTP or stdio (`--canary WORD` adds a code word to the server instructions to test which clients deliver them; `--no-ui` skips the web UI) |
+| `serve`, `stdio` | run the server over HTTP or stdio (`--no-agents` leaves out the agent hub; `--canary WORD` adds a code word to the server instructions to test which clients deliver them; `--no-ui` skips the web UI) |
 | `ui` | open the web UI of a running server in the browser, signed in (`--print` prints the URL instead) |
 | `ui-passwd --user NAME` | set the web UI login; the password is read from stdin or `MCP_MEMORY_UI_PASSWORD` (`--clear` removes it) |
+| `hook` | run by Claude Code hooks: wakes an idle session when the agent hub has something for it (`--print-config` prints the settings) |
 | `install <client>` | print or write client configuration |
 | `export --out DIR` | all notes as `.md` files with YAML front matter |
 | `import DIR [--map FILE] [--dry-run] [--overwrite]` | import a folder of legacy markdown notes (`**Last updated:**` / `**Tags:**` header): maps folders to `/people`, `/projects`, `/areas`, `/topics`, ...; splits notes over 20 KB along headings; rewrites links between notes; redacts secrets; keeps original timestamps. Safe to re-run (existing notes are skipped, `--overwrite` refreshes them). `--map` is a JSON file with `skip` and per-note `notes` overrides (`path`, `type`, `summary`, `tags`, `aliases`) |

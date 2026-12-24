@@ -15,13 +15,17 @@ import (
 
 func connect(t *testing.T) *mcp.ClientSession {
 	t.Helper()
-	ctx := context.Background()
 	st, err := store.Open(filepath.Join(t.TempDir(), "m.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	srv := New(st, Config{Canary: "ЖИРАФ-17"})
+	return connectTo(t, New(st, Config{Canary: "ЖИРАФ-17"}))
+}
+
+func connectTo(t *testing.T, srv *mcp.Server) *mcp.ClientSession {
+	t.Helper()
+	ctx := context.Background()
 	ct, stp := mcp.NewInMemoryTransports()
 	if _, err := srv.Connect(ctx, stp, nil); err != nil {
 		t.Fatal(err)

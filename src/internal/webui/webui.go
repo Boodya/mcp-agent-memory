@@ -1,8 +1,9 @@
 // Package webui serves the browser interface of the memory: an embedded
 // single-page app under /ui/ and a read-only JSON API under /ui/api/.
 //
-// It is a read model. It never writes notes and adds nothing to the schema,
-// so the memory keeps exactly the flexibility the MCP tools give it.
+// For notes it is a read model: it never writes them and adds nothing to their
+// schema, so the memory keeps exactly the flexibility the MCP tools give it.
+// Only the agents section (hub.go) writes, and only to the hub tables.
 package webui
 
 import (
@@ -48,6 +49,7 @@ type Server struct {
 	eng     *search.Engine
 	cache   graph.Cache
 	auth    *auth
+	hub     *hubUI // nil when the agents section is off
 	version string
 	files   fs.FS
 	etags   map[string]string
@@ -95,6 +97,9 @@ func (s *Server) Register(mux *http.ServeMux) {
 	api("note", s.note, true)
 	api("search", s.search, true)
 	api("graph", s.graph, true)
+	if s.hub != nil {
+		s.hub.register(api)
+	}
 }
 
 func secure(next http.Handler) http.Handler {
@@ -124,8 +129,8 @@ func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request) {
 		name = "index.html"
 	}
 	if _, ok := s.etags[name]; !ok {
-		// A missing asset is a 404; any other path (a note, a search) is a client-side route.
-		for _, dir := range []string{"app/", "vendor/", "css/", "img/"} {
+		// A missing asset or API call is a 404; any other path (a note, a search) is a client-side route.
+		for _, dir := range []string{"app/", "vendor/", "css/", "img/", "api/"} {
 			if strings.HasPrefix(name, dir) {
 				http.NotFound(w, r)
 				return

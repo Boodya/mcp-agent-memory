@@ -11,6 +11,8 @@ import { Notes } from './views/notes.js';
 import { Note } from './views/note.js';
 import { GraphView } from './views/graph.js';
 import { SearchView } from './views/search.js';
+import { AgentsView } from './views/agents.js';
+import { useHub } from './hubdata.js';
 import { registerPwa } from './pwa.js';
 
 function FolderNode({ node, depth, open, toggle, active }) {
@@ -24,6 +26,12 @@ function FolderNode({ node, depth, open, toggle, active }) {
     </div>
     ${isOpen && kids.length > 0 && html`<div class="kids">${kids.map((k) => html`<${FolderNode} node=${k} depth=${depth + 1} open=${open} toggle=${toggle} active=${active} />`)}</div>`}
   </div>`;
+}
+
+// Its own component: only when the server has the agent hub may its state be polled.
+function AgentsNav({ active }) {
+  const n = useHub().inbox.length;
+  return html`<a href=${href('agents')} class=${active ? 'active' : ''}><${Icon} name="agents" />Agents${n > 0 && html`<span class="nbadge" title="Unread messages for you">${n}</span>`}</a>`;
 }
 
 function Sidebar({ route, openPalette, theme, setTheme, onLogout, session }) {
@@ -45,7 +53,7 @@ function Sidebar({ route, openPalette, theme, setTheme, onLogout, session }) {
       <button class="search-btn" type="button" onClick=${openPalette}><${Icon} name="search" size=${15} /><span>Search…</span><kbd>Ctrl K</kbd></button>
     </div>
     <div class="sb-scroll">
-      <nav class="nav">${nav('home', 'Home', 'home')}${nav('notes', 'All notes', 'notes')}${nav('graph', 'Graph', 'graph')}</nav>
+      <nav class="nav">${nav('home', 'Home', 'home')}${nav('notes', 'All notes', 'notes')}${nav('graph', 'Graph', 'graph')}${session.hub && html`<${AgentsNav} active=${route.name === 'agents'} />`}</nav>
       ${ix.loaded && html`
         <div class="sb-h">Types</div>
         <nav class="tree">${ix.types.filter((t) => t.count).map((t) => html`<a href=${href('notes', { type: t.type })}><span class=${'dot t-' + t.type}></span>${typeLabel(t.type)}<span class="count">${t.count}</span></a>`)}</nav>
@@ -96,6 +104,7 @@ function Shell({ session, onLogout }) {
     case 'note': view = html`<${Note} path=${route.path} hash=${route.hash} />`; break;
     case 'graph': view = html`<${GraphView} query=${route.query} />`; break;
     case 'search': view = html`<${SearchView} query=${route.query} />`; break;
+    case 'agents': if (session.hub) { view = html`<${AgentsView} query=${route.query} />`; break; } // falls through
     default: view = html`<div class="page"><div class="card empty"><p><b>Page not found</b></p><a href=${href('home')}>Go home</a></div></div>`;
   }
   return html`<div class=${'app' + (menu ? ' menu-open' : '')}>

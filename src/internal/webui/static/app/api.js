@@ -1,4 +1,4 @@
-// Thin fetch wrapper for the read-only JSON API.
+// Thin fetch wrapper for the JSON API. Notes are read-only; api.hub (the agents section) can write.
 const BASE = '/ui/api/';
 
 export class ApiError extends Error {
@@ -14,6 +14,8 @@ async function call(path, opts = {}) {
   return data;
 }
 
+const post = (path, body) => call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
 export const api = {
   session: () => call('session'),
   login: (creds) => call('login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(creds) }),
@@ -26,5 +28,17 @@ export const api = {
     if (type) p.set('type', type);
     if (tag) p.append('tag', tag);
     return call('search?' + p);
+  },
+  hub: {
+    state: (rev = 0, wait = 0, signal) => call(`hub/state?rev=${rev}&wait=${wait}`, { signal }),
+    task: (id) => call('hub/task?id=' + encodeURIComponent(id)),
+    send: (m) => post('hub/send', m),
+    read: (upTo) => post('hub/read', { upTo }),
+    createTask: (t) => post('hub/task/create', t),
+    updateTask: (c) => post('hub/task/update', c),
+    removeAgent: (name) => post('hub/agent/remove', { name }),
+    saveTrigger: (t) => post('hub/trigger/save', t),
+    deleteTrigger: (id) => post('hub/trigger/delete', { id }),
+    testTrigger: (id) => post('hub/trigger/test', { id }),
   },
 };

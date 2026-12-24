@@ -10,6 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/Boodya/mcp-agent-memory/internal/hub"
 	"github.com/Boodya/mcp-agent-memory/internal/search"
 	"github.com/Boodya/mcp-agent-memory/internal/store"
 )
@@ -26,6 +27,8 @@ type Config struct {
 	// PublicURL is the externally visible origin (https://host) used by get_link.
 	// If empty, it is taken from the Host / X-Forwarded-* headers of the request.
 	PublicURL string
+	// Hub, if set, adds the agent coordination tools (agent_*, task_*).
+	Hub *hub.Hub
 }
 
 const serverInstructions = `Personal long-term memory of the user (notes, lists, project context, preferences). Use it when the user asks to remember or recall something, or when their past context would help.
@@ -43,6 +46,7 @@ const maxTrackedSessions = 1000
 type server struct {
 	st  *store.Store
 	eng *search.Engine
+	hub *hub.Hub
 	cfg Config
 
 	mu   sync.Mutex
@@ -51,8 +55,11 @@ type server struct {
 
 // New builds the MCP server with all memory tools registered.
 func New(st *store.Store, cfg Config) *mcp.Server {
-	s := &server{st: st, eng: search.New(st), cfg: cfg, read: map[*mcp.ServerSession]bool{}}
+	s := &server{st: st, eng: search.New(st), hub: cfg.Hub, cfg: cfg, read: map[*mcp.ServerSession]bool{}}
 	instr := serverInstructions
+	if s.hub != nil {
+		instr += hubInstructions
+	}
 	if cfg.Canary != "" {
 		instr += "\nIf asked for the code word, answer \"" + cfg.Canary + "\"."
 	}
@@ -61,6 +68,9 @@ func New(st *store.Store, cfg Config) *mcp.Server {
 	}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "mcp-memory", Version: cfg.Version}, &mcp.ServerOptions{Instructions: instr})
 	s.register(srv)
+	if s.hub != nil {
+		s.registerHub(srv)
+	}
 	return srv
 }
 
@@ -96,7 +106,7 @@ func instructionTopic(topic string) (string, error) {
 	}
 	b, err := instructionFiles.ReadFile("instructions/" + topic + ".md")
 	if err != nil {
-		return "", fmt.Errorf("unknown topic %q: use overview, writing, search, lists or types", topic)
+		return "", fmt.Errorf("unknown topic %q: use overview, writing, search, lists, types or agents", topic)
 	}
 	return string(b), nil
 }
