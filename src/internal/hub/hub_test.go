@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -448,7 +449,8 @@ func TestRoutineFire(t *testing.T) {
 	if err := sec.Set(tr.ID, "tok"); err != nil {
 		t.Fatal(err)
 	}
-	if fi, err := os.Stat(filepath.Join(dir, SecretsFile)); err != nil || fi.Mode().Perm()&0o077 != 0 {
+	// Windows has no Unix permission bits: there the user's profile folder protects the file.
+	if fi, err := os.Stat(filepath.Join(dir, SecretsFile)); err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0) {
 		t.Fatalf("secrets file: %v %v", fi, err)
 	}
 	join(t, h, "boss")
