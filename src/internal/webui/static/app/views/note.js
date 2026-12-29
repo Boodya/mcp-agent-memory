@@ -1,6 +1,8 @@
 import { html, useState, useEffect, useMemo, useRef } from '../../vendor/ui.js';
 import { api } from '../api.js';
-import { useIndex } from '../data.js';
+import { useIndex, refresh } from '../data.js';
+import { drafts } from '../drafts.js';
+import { Editor } from './editor.js';
 import { renderMarkdown } from '../md.js';
 import { noteHref, href, navigate } from '../router.js';
 import { GraphCanvas } from '../graphcanvas.js';
@@ -40,7 +42,7 @@ function useMiniGraph(note, ix) {
   }, [note, ix.byPath]);
 }
 
-export function Note({ path, hash }) {
+export function Note({ path, hash, editing }) {
   const ix = useIndex();
   const [note, setNote] = useState(null);
   const [error, setError] = useState(null);
@@ -61,11 +63,11 @@ export function Note({ path, hash }) {
 
   // Jump to #section after render, and follow the heading in view for the table of contents.
   useEffect(() => {
-    if (!rendered) return;
+    if (!rendered || editing) return;
     const el = hash && document.getElementById(hash);
     if (el) el.scrollIntoView({ block: 'start' });
     else document.querySelector('.main').scrollTo(0, 0);
-  }, [rendered, hash]);
+  }, [rendered, hash, editing]);
   useEffect(() => {
     if (!rendered || !bodyRef.current) return;
     const heads = [...bodyRef.current.querySelectorAll('h2[id],h3[id],h4[id]')];
@@ -76,7 +78,21 @@ export function Note({ path, hash }) {
     }, { root: document.querySelector('.main'), rootMargin: '0px 0px -75% 0px' });
     heads.forEach((h) => io.observe(h));
     return () => io.disconnect();
-  }, [rendered]);
+  }, [rendered, editing]);
+
+  const remove = async () => {
+    const n = note.backlinks.length;
+    if (!confirm(`Move "${note.title}" to the trash?` + (n ? ` ${n} ${n === 1 ? 'note links' : 'notes link'} to it.` : ''))) return;
+    try {
+      await api.deleteNote(note.path, note.version);
+      drafts.delete(note.path);
+      await refresh();
+      navigate(href('notes'), { replace: true });
+    } catch (e) {
+      alert(e.status === 409 ? 'The note was just changed. Look at it again before deleting.' : e.message);
+      refresh();
+    }
+  };
 
   const onBodyClick = (e) => {
     const t = e.target;
@@ -93,6 +109,11 @@ export function Note({ path, hash }) {
     }
   };
 
+  // The editor keeps its own copy of the text: background reloads do not touch it,
+  // and it stays open if the note disappears under it.
+  const loaded = note && shown.current === path ? note : null;
+  if (editing && loaded && (!error || drafts.has(path))) return html`<${Editor} key=${path} note=${loaded} />`;
+
   if (error) return html`<div class="page"><div class="card empty">
     ${error.status === 404 ? html`<p><b>This note does not exist.</b></p><p class="path">${path}</p>` : html`<p>Could not load the note: ${error.message}</p>`}
     <p><a href=${href('notes')}>Back to all notes</a></p></div></div>`;
@@ -102,7 +123,10 @@ export function Note({ path, hash }) {
   return html`<div class=${'note-wrap t-' + note.type}>
     <article>
       <${Crumbs} path=${note.path} />
-      <div class="note-h"><h1 class="note-title">${note.title}</h1></div>
+      <div class="note-h"><h1 class="note-title">${note.title}</h1>
+        <div class="acts"><a class="btn" href=${noteHref(note.path) + '?edit=1'}><${Icon} name="edit" size=${14} />Edit</a>
+          <button type="button" class="btn danger" title="Delete" aria-label="Delete" onClick=${remove}><${Icon} name="trash" size=${14} /></button></div></div>
+      ${drafts.has(note.path) && html`<div class="notice">You have unsaved changes. <a href=${noteHref(note.path) + '?edit=1'}>Continue editing</a></div>`}
       <div class="meta-row">
         <${TypeBadge} type=${note.type} href=${href('notes', { type: note.type })} />
         <span title=${fullDate(note.updated)}>Updated ${ago(note.updated)}</span>

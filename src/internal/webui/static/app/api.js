@@ -1,8 +1,8 @@
-// Thin fetch wrapper for the JSON API. Notes are read-only; api.hub (the agents section) can write.
+// Thin fetch wrapper for the JSON API.
 const BASE = '/ui/api/';
 
 export class ApiError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  constructor(status, message, data) { super(message); this.status = status; this.data = data; }
 }
 
 async function call(path, opts = {}) {
@@ -10,7 +10,7 @@ async function call(path, opts = {}) {
   let data = null;
   try { data = await res.json(); } catch { /* empty or non-JSON body */ }
   if (res.status === 401 && path !== 'login') window.dispatchEvent(new Event('mm:unauthorized'));
-  if (!res.ok) throw new ApiError(res.status, (data && data.error) || res.statusText);
+  if (!res.ok) throw new ApiError(res.status, (data && data.error) || res.statusText, data);
   return data;
 }
 
@@ -23,6 +23,10 @@ export const api = {
   notes: () => call('notes'),
   note: (path) => call('note?path=' + encodeURIComponent(path)),
   graph: () => call('graph'),
+  saveNote: (n) => post('note/save', n),
+  deleteNote: (path, version) => post('note/delete', { path, version }),
+  trash: () => call('trash'),
+  restoreNote: (id) => post('trash/restore', { id }),
   search: (q, { type = '', tag = '', limit = 15 } = {}) => {
     const p = new URLSearchParams({ q, limit });
     if (type) p.set('type', type);

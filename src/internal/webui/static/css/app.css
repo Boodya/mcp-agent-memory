@@ -368,6 +368,31 @@ textarea.input { resize: vertical; font: inherit; color: inherit; line-height: 1
 .cx { display: grid; gap: 16px; max-width: 860px; }
 .pad { padding: 4px 16px 12px; }
 
+/* Editing */
+.acts { display: flex; gap: 6px; margin-left: auto; flex: none; align-self: center; }
+.btn, a.btn:hover { text-decoration: none; }
+a.btn { color: var(--text); }
+a.btn.primary { color: #fff; }
+a.btn.primary:hover { background: var(--accent); }
+.btn.danger { color: var(--danger); }
+.new-btn { width: 100%; justify-content: center; margin-top: 8px; }
+.notice { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); overflow-wrap: anywhere; }
+.notice.bad { border-color: var(--warn); background: var(--warn-soft); }
+.notice .toolbar { margin: 8px 0; }
+.notice summary { cursor: pointer; }
+.notice pre { max-height: 260px; overflow: auto; white-space: pre-wrap; font: 12.5px/1.5 var(--mono); background: var(--surface); padding: 10px; border-radius: 8px; }
+.editor { max-width: 940px; }
+.editor .fgrid label.two { grid-column: span 2; }
+.fgrid label .count { margin-left: 0; }
+.input.mono { font: 13px var(--mono); }
+.ed-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.tabs button { padding: 4px 12px; border-radius: 7px; border: 0; background: none; color: var(--text-2); cursor: pointer; }
+.tabs button.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.ed-body { display: block; width: 100%; height: 60vh; min-height: 280px; font: 13.5px/1.6 var(--mono) !important; tab-size: 2; }
+.ed-preview { padding: 18px 20px; min-height: 280px; }
+.ed-preview .md { margin-top: 0; }
+.ed-preview .md h1:first-child { display: block; }
+
 @media (max-width: 1100px) {
   .note-wrap { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .rail { position: static; max-height: none; overflow: visible; }
@@ -393,6 +418,9 @@ textarea.input { resize: vertical; font: inherit; color: inherit; line-height: 1
   .gfind { flex: 1 1 100%; margin-left: 0; }
   .graph-bar .input { width: 100%; }
   .page-h h1 { font-size: 21px; }
+  .editor .fgrid label.two { grid-column: auto; }
+  .note-h { flex-wrap: wrap; }
+  .input, .select, .ed-body { font-size: 16px !important; } /* smaller text makes iOS zoom in on focus */
   .stat .n { font-size: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }

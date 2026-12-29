@@ -35,7 +35,8 @@ export function Palette({ onClose }) {
     const v = q.trim().toLowerCase();
     if (!v) {
       return [{ h: 'Recent' }, ...[...ix.notes].sort((a, b) => b.updated - a.updated).slice(0, 7).map((n) => ({ ...n, to: noteHref(n.path) })),
-        { h: 'Go to' }, { title: 'Home', to: href('home'), nav: true }, { title: 'All notes', to: href('notes'), nav: true }, { title: 'Graph', to: href('graph'), nav: true }];
+        { h: 'Go to' }, { title: 'Home', to: href('home'), nav: true }, { title: 'All notes', to: href('notes'), nav: true }, { title: 'Graph', to: href('graph'), nav: true },
+        { title: 'New note', to: href('new'), nav: true }, { title: 'Trash', to: href('trash'), nav: true }];
     }
     const local = ix.notes.map((n) => [score(n, v), n]).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0]).slice(0, 6).map(([, n]) => ({ ...n, to: noteHref(n.path) }));
     const seen = new Set(local.map((n) => n.path));

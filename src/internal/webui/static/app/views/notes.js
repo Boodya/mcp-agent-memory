@@ -28,7 +28,8 @@ export function Notes({ query }) {
   if (!ix.loaded) return html`<div class="page"><div class="empty">Loading…</div></div>`;
   const filters = [type && ['type', typeLabel(type)], prefix && ['prefix', prefix], tag && ['tag', '#' + tag]].filter(Boolean);
   return html`<div class="page">
-    <div class="page-h"><h1>Notes</h1><span class="sub">${rows.length}${rows.length !== ix.notes.length ? ' of ' + ix.notes.length : ''}</span></div>
+    <div class="page-h"><h1>Notes</h1><span class="sub">${rows.length}${rows.length !== ix.notes.length ? ' of ' + ix.notes.length : ''}</span>
+      <div class="acts"><a class="btn primary" href=${href('new', { prefix, type })}><${Icon} name="plus" size=${14} />New note</a></div></div>
     <div class="toolbar">
       <input class="input grow" type="search" placeholder="Filter by title, path, summary, tag…" value=${q} onInput=${(e) => set({ q: e.target.value })} aria-label="Filter notes" />
       <select class="select" value=${type} onChange=${(e) => set({ type: e.target.value })} aria-label="Type">

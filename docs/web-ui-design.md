@@ -1,10 +1,10 @@
-# Web UI: browse, search and see the links between notes
+# Web UI: read and edit notes, search and see the links between them
 
-A graphical way to read the memory without going through an AI chat. Embedded in the same binary, served by `mcp-memory serve` next to `/mcp`.
+A graphical way to read and write the memory without going through an AI chat. Embedded in the same binary, served by `mcp-memory serve` next to `/mcp`.
 
 ## Principle: a read model, not a new storage
 
-The memory stays exactly as flexible as it is. The UI changes **nothing** in the write path, the schema, the tools or the instructions that agents depend on.
+The memory stays exactly as flexible as it is. The UI changes **nothing** in the schema, the tools or the instructions that agents depend on, and writes through the same store methods as they do.
 
 | Concern | Decision | Why it keeps the memory flexible |
 |---|---|---|
@@ -12,8 +12,8 @@ The memory stays exactly as flexible as it is. The UI changes **nothing** in the
 | Backlinks, orphans, broken links, related notes | Computed from the same derived link set and from tags | Nothing to keep in sync; delete the UI and the data is untouched |
 | Topics and sections | Existing `type`, `tags`, folder segments of `path` | Faceted browsing over fields that already exist |
 | Storage | No new tables. The link graph is rebuilt in memory from `notes` and cached by a cheap fingerprint (`count`, `max(updated_at)`, `sum(version)`) | A personal memory is small; a rebuild is milliseconds; no migration, no drift |
-| Writes | **Read-only in v1.** Editing in v2 would call the same `Put`/`Mutate` with `if_version`, so conflicts with agents are handled by the existing optimistic locking | One writer path |
-| Agents section | The exception: it writes, but only to the hub tables ([agent-hub.md](./agent-hub.md)) | Notes keep their single write path |
+| Writes | The same `Put`/`Delete` with the version the edit started from, so conflicts with agents are handled by the existing optimistic locking; validation, limits and secret detection are identical | One writer path |
+| Agents section | Writes only to the hub tables ([agent-hub.md](./agent-hub.md)) | Hub data never mixes with notes |
 
 ## Serving and security
 
@@ -27,6 +27,14 @@ The memory stays exactly as flexible as it is. The UI changes **nothing** in the
 - Libraries are vendored and embedded: no CDN, works offline, one binary.
 - Installable (PWA): `manifest.webmanifest`, `sw.js` and the icons in `static/img/` are public static files (a browser fetches them without the session cookie). The service worker (scope `/ui/`) caches only the app shell and static assets, network first so a deploy shows up at once; it never touches `/ui/api/`, so no note content is stored on the device. CSP adds `manifest-src` and `worker-src` for `self`. The icon is regenerated from `static/img/icon.svg` (PNG sizes 192/512, a full-bleed maskable 512 and a 180 px Apple touch icon).
 
+## Editing
+
+- **Calls**: `POST note/save` (version 0 creates; `from` moves a note to `path`; absent `tags`/`aliases` keep the stored ones, empty lists clear them), `POST note/delete`, `GET trash`, `POST trash/restore`. Writes require a JSON content type and a same-origin request, and are logged in `events` with the client `web-ui`.
+- **Conflicts**: a stale version is answered with 409 and the current note. The editor keeps the typed text and offers to save over the new version or to take it.
+- **Moving** changes the path only; links in other notes are not rewritten (the editor warns when there are backlinks).
+- **Delete** is soft. Trash lists the 200 latest deleted notes; restore is refused while another note uses the path.
+- **Drafts** live in page memory only: they survive navigation and a sign-in prompt, a reload asks first, and nothing is written to the device.
+
 ## Link extraction rules
 
 - Fenced code blocks and inline code are ignored.
@@ -36,6 +44,8 @@ The memory stays exactly as flexible as it is. The UI changes **nothing** in the
 
 ## What the UI shows
 
+- **Editor** (`/ui/note/<path>?edit=1`, `/ui/new`): summary, type, path (suggested from the folder and the first heading for a new note), tags, aliases, markdown with preview, size counter, `Ctrl+S`.
+- **Trash**: deleted notes with a restore button.
 - **Home**: counts, recently updated, notes with no links (orphans), broken links, top tags, type mix.
 - **Notes**: filter by type, tag and folder, sort by updated or title, a compact list that is also the text alternative to the graph.
 - **Note**: rendered markdown (GFM tables, task lists, code highlighting, heading anchors that match the `path#section` hits of `memory_search`), table of contents, metadata, outgoing links, backlinks with context, related notes by shared tags, a local graph.
@@ -53,6 +63,5 @@ src/internal/webui/     embedded static app + JSON API + session cookie
 
 ## Later
 
-- Editing with `if_version`, creating notes from the UI.
 - Revisions view once revisions exist.
 - Semantic "similar notes" edges once embeddings exist.

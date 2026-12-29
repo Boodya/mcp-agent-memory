@@ -95,6 +95,7 @@ func NormalizePath(p string) (string, error) {
 // PutParams describes a full create or replace. Nil Tags/Aliases/empty Type keep existing values.
 type PutParams struct {
 	Path      string
+	From      string // current path when the note is being moved to Path; empty otherwise
 	Body      string
 	Summary   string
 	Type      string
@@ -233,22 +234,39 @@ func (s *Store) Put(ctx context.Context, p PutParams) (*Note, bool, error) {
 	if err != nil {
 		return nil, false, err
 	}
+	from := path
+	if p.From != "" {
+		if from, err = NormalizePath(p.From); err != nil {
+			return nil, false, err
+		}
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, false, err
 	}
 	defer tx.Rollback()
 
-	cur, err := getLive(ctx, tx, path)
+	cur, err := getLive(ctx, tx, from)
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return nil, false, err
 	}
 	created := cur == nil
+	if created && from != path {
+		return nil, false, ErrNotFound
+	}
 	if created && p.IfVersion != 0 {
 		return nil, false, UserError("note does not exist yet: use if_version=\"new\"")
 	}
 	if !created && p.IfVersion != cur.Version {
 		return nil, false, &ConflictError{Current: cur}
+	}
+
+	if from != path {
+		if _, err := getLive(ctx, tx, path); err == nil {
+			return nil, false, UserError("a note already exists at " + path)
+		} else if !errors.Is(err, ErrNotFound) {
+			return nil, false, err
+		}
 	}
 
 	n := Note{Path: path, Body: p.Body, Version: 1}
@@ -372,8 +390,8 @@ func saveNote(ctx context.Context, tx queryer, n *Note, created bool) error {
 		_, err = tx.ExecContext(ctx, `INSERT INTO notes(`+noteCols+`) VALUES(?,?,?,?,?,?,?,?,?,?)`,
 			n.ID, n.Path, n.Type, n.Title, n.Summary, string(aliases), n.Body, n.Version, n.CreatedAt.Unix(), n.UpdatedAt.Unix())
 	} else {
-		_, err = tx.ExecContext(ctx, `UPDATE notes SET type=?, title=?, summary=?, aliases=?, body=?, version=?, updated_at=? WHERE id=?`,
-			n.Type, n.Title, n.Summary, string(aliases), n.Body, n.Version, n.UpdatedAt.Unix(), n.ID)
+		_, err = tx.ExecContext(ctx, `UPDATE notes SET path=?, type=?, title=?, summary=?, aliases=?, body=?, version=?, updated_at=? WHERE id=?`,
+			n.Path, n.Type, n.Title, n.Summary, string(aliases), n.Body, n.Version, n.UpdatedAt.Unix(), n.ID)
 	}
 	if err != nil {
 		return err

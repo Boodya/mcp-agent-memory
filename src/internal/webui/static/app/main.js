@@ -12,6 +12,8 @@ import { Note } from './views/note.js';
 import { GraphView } from './views/graph.js';
 import { SearchView } from './views/search.js';
 import { AgentsView } from './views/agents.js';
+import { Editor } from './views/editor.js';
+import { Trash } from './views/trash.js';
 import { useHub } from './hubdata.js';
 import { registerPwa } from './pwa.js';
 
@@ -51,9 +53,10 @@ function Sidebar({ route, openPalette, theme, setTheme, onLogout, session }) {
     <div class="sb-top">
       <a class="brand" href=${href('home')}><span class="logo"><${Icon} name="graph" size=${16} /></span>Memory</a>
       <button class="search-btn" type="button" onClick=${openPalette}><${Icon} name="search" size=${15} /><span>Search…</span><kbd>Ctrl K</kbd></button>
+      <a class="btn primary new-btn" href=${href('new', { prefix: route.name === 'notes' ? route.query.prefix : '', type: route.name === 'notes' ? route.query.type : '' })}><${Icon} name="plus" size=${15} />New note</a>
     </div>
     <div class="sb-scroll">
-      <nav class="nav">${nav('home', 'Home', 'home')}${nav('notes', 'All notes', 'notes')}${nav('graph', 'Graph', 'graph')}${session.hub && html`<${AgentsNav} active=${route.name === 'agents'} />`}</nav>
+      <nav class="nav">${nav('home', 'Home', 'home')}${nav('notes', 'All notes', 'notes')}${nav('graph', 'Graph', 'graph')}${session.hub && html`<${AgentsNav} active=${route.name === 'agents'} />`}${nav('trash', 'Trash', 'trash')}</nav>
       ${ix.loaded && html`
         <div class="sb-h">Types</div>
         <nav class="tree">${ix.types.filter((t) => t.count).map((t) => html`<a href=${href('notes', { type: t.type })}><span class=${'dot t-' + t.type}></span>${typeLabel(t.type)}<span class="count">${t.count}</span></a>`)}</nav>
@@ -101,7 +104,9 @@ function Shell({ session, onLogout }) {
   switch (route.name) {
     case 'home': view = html`<${Home} />`; break;
     case 'notes': view = html`<${Notes} query=${route.query} />`; break;
-    case 'note': view = html`<${Note} path=${route.path} hash=${route.hash} />`; break;
+    case 'note': view = html`<${Note} key="note" path=${route.path} hash=${route.hash} editing=${!!route.query.edit} />`; break;
+    case 'new': view = html`<${Editor} key="new" query=${route.query} />`; break;
+    case 'trash': view = html`<${Trash} />`; break;
     case 'graph': view = html`<${GraphView} query=${route.query} />`; break;
     case 'search': view = html`<${SearchView} query=${route.query} />`; break;
     case 'agents': if (session.hub) { view = html`<${AgentsView} query=${route.query} />`; break; } // falls through

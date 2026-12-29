@@ -97,6 +97,10 @@ func (s *Server) Register(mux *http.ServeMux) {
 	api("note", s.note, true)
 	api("search", s.search, true)
 	api("graph", s.graph, true)
+	api("trash", s.trash, true)
+	api("note/save", sameOriginPost(s.noteSave), true)
+	api("note/delete", sameOriginPost(s.noteDelete), true)
+	api("trash/restore", sameOriginPost(s.trashRestore), true)
 	if s.hub != nil {
 		s.hub.register(api)
 	}

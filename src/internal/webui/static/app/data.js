@@ -31,17 +31,26 @@ function derive(res) {
   return { byPath, tags, folders: root, types };
 }
 
-export async function refresh() {
-  if (state.loading) return;
+// A call during a running refresh asks for one more round, so that the promise
+// always resolves with data fetched after the call (saving relies on this).
+let pending = null;
+let again = false;
+export function refresh() {
+  if (pending) { again = true; return pending; }
   state.loading = true; emit();
-  try {
-    const res = await api.notes();
-    Object.assign(state, { notes: res.notes, broken: res.broken || [], edges: res.edges, error: null, loaded: true, at: Date.now() }, derive(res));
-  } catch (e) {
-    state.error = e.message;
-  } finally {
-    state.loading = false; emit();
-  }
+  pending = (async () => {
+    do {
+      again = false;
+      try {
+        const res = await api.notes();
+        Object.assign(state, { notes: res.notes, broken: res.broken || [], edges: res.edges, error: null, loaded: true, at: Date.now() }, derive(res));
+      } catch (e) {
+        state.error = e.message;
+      }
+    } while (again);
+    pending = null; state.loading = false; emit();
+  })();
+  return pending;
 }
 
 export function useIndex() {

@@ -213,14 +213,16 @@ The token lives in the data directory (`mcp-memory token` prints it). Data direc
 
 ## Web UI
 
-`mcp-memory serve` also serves a browser interface at `http://127.0.0.1:8765/ui/`, embedded in the same binary: browse by type, folder and tag, search (the same engine the agents use), read notes rendered as markdown, and see how notes link to each other (backlinks, a graph, unlinked and broken links).
+`mcp-memory serve` also serves a browser interface at `http://127.0.0.1:8765/ui/`, embedded in the same binary: write, edit, move and delete notes, browse by type, folder and tag, search (the same engine the agents use), read notes rendered as markdown, and see how notes link to each other (backlinks, a graph, unlinked and broken links).
 
 ```
 mcp-memory serve
 mcp-memory ui          # opens the browser already signed in (the token travels in the URL fragment, never to the server)
 ```
 
-By default you sign in with the server token (`mcp-memory token`). To use a login and password instead, for example on a public host, run `mcp-memory ui-passwd --user NAME` and type the password on stdin (it is never taken from the command line). Only a salted PBKDF2 hash is stored, in `ui-credentials.json` in the data directory; once set, it is the only way into the UI, failed attempts are rate-limited per client address, and changing the password signs everyone out. `--clear` removes it. `Ctrl+K` opens quick search. For notes the UI is read-only and changes nothing about how they are stored: links are derived from the markdown, either `[text](/projects/x.md#section)` or `[[Title]]` (a path, title or alias). A note that links to nothing is fine. `--no-ui` turns the interface off. Design notes: [docs/web-ui-design.md](docs/web-ui-design.md).
+By default you sign in with the server token (`mcp-memory token`). To use a login and password instead, for example on a public host, run `mcp-memory ui-passwd --user NAME` and type the password on stdin (it is never taken from the command line). Only a salted PBKDF2 hash is stored, in `ui-credentials.json` in the data directory; once set, it is the only way into the UI, failed attempts are rate-limited per client address, and changing the password signs everyone out. `--clear` removes it. `Ctrl+K` opens quick search.
+
+Editing covers the whole note (text with preview, summary, type, tags, aliases, path). Saves go through the same validation, secret detection and version lock as the agents' tools: if an agent changed the note while you were typing, you choose which text to keep. Deleted notes go to the **Trash**, from where they can be restored. Links are derived from the markdown, either `[text](/projects/x.md#section)` or `[[Title]]` (a path, title or alias). A note that links to nothing is fine. `--no-ui` turns the interface off. Design notes: [docs/web-ui-design.md](docs/web-ui-design.md).
 
 The `get_link` tool returns the UI address of a note (or of one section), so you can ask the assistant in chat for a link to a report and open it. The origin comes from `--public-url` (or `$MCP_MEMORY_PUBLIC_URL`); without it, it is taken from the `Host` and `X-Forwarded-Proto` headers of the request, which a reverse proxy such as Caddy sets.
 
