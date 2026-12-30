@@ -209,3 +209,21 @@ func TestBriefKeepsLatestEntriesWhenCrowded(t *testing.T) {
 		t.Errorf("%d chars", n)
 	}
 }
+
+// Hand-written journals put the date anywhere in a heading, or not at all.
+func TestBriefReadsLooselyDatedJournals(t *testing.T) {
+	st := open(t)
+	put(t, st, "/projects/foo.md", "# Foo")
+	put(t, st, "/projects/foo-results.md", "# R\n\n## 2026-12-10\n- oldest\n")
+	put(t, st, "/projects/foo-results-2.md", "# R2\n\n## Direction W (docs/a.md, 2026-12-13)\n- middle\n\n## Direction X\n- undated follower\n")
+	put(t, st, "/projects/foo-notes.md", "# N\n\n## How it works\n- not a journal\n")
+	out, err := Brief(ctx, st, "foo", 0, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	latest, _, _ := strings.Cut(out[strings.Index(out, "## Latest entries")+1:], "\n## ")
+	x, w, old := strings.Index(latest, "undated follower"), strings.Index(latest, "middle"), strings.Index(latest, "oldest")
+	if x < 0 || w < x || old < w || strings.Contains(latest, "not a journal") {
+		t.Fatalf("%d %d %d\n%s", x, w, old, out)
+	}
+}

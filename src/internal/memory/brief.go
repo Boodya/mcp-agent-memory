@@ -22,7 +22,7 @@ const (
 
 const dueSoonDays = 14
 
-var datedRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}`)
+var datedRe = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}\b`)
 
 func clip(text, path string, n int) string {
 	text = strings.TrimSpace(text)
@@ -80,6 +80,7 @@ func mainNote(notes []*store.Note, slug string) *store.Note {
 }
 
 func journal(n *store.Note) bool {
+	// A journal has at least one level-2 heading with a date in it.
 	return slices.ContainsFunc(chunker.Sections(n.Body), func(s chunker.Section) bool {
 		return s.Level == 2 && datedRe.MatchString(s.Title)
 	})
@@ -220,10 +221,23 @@ func Brief(ctx context.Context, st *store.Store, project string, maxChars int, n
 			if m := partRe.FindStringSubmatch(n.Path); m != nil {
 				fmt.Sscan(m[2], &part)
 			}
+			if !journal(n) {
+				continue
+			}
+			// A section without a date of its own follows the one before it, or
+			// the day the note was started.
+			date := n.CreatedAt.Format(time.DateOnly)
+			if head := datedRe.FindString(n.Summary); head != "" {
+				date = head
+			}
 			for i, s := range chunker.Sections(n.Body) {
-				if s.Level == 2 && datedRe.MatchString(s.Title) {
-					entries = append(entries, entry{s.Title[:10], n.Path + "#" + s.Slug, n.Body[s.Start:s.End], part, i})
+				if s.Level != 2 {
+					continue
 				}
+				if d := datedRe.FindString(s.Title); d != "" {
+					date = d
+				}
+				entries = append(entries, entry{date, n.Path + "#" + s.Slug, n.Body[s.Start:s.End], part, i})
 			}
 		}
 		sort.SliceStable(entries, func(i, j int) bool {
