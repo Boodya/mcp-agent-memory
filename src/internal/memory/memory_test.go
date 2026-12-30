@@ -181,3 +181,31 @@ func TestHistoryAndRevert(t *testing.T) {
 		t.Fatalf("kept %d", len(h))
 	}
 }
+
+// Real projects have long overviews, many open items and many notes with long
+// summaries: the newest journal entry must still make it into the brief.
+func TestBriefKeepsLatestEntriesWhenCrowded(t *testing.T) {
+	st := open(t)
+	put(t, st, "/profile.md", "# Me\n\n"+strings.Repeat("- preference line\n", 80))
+	put(t, st, "/projects/foo-aaa.md", "# First by name\n\n"+strings.Repeat("- detail\n", 600)+strings.Repeat("- [ ] open item with a fairly long description of the work\n", 20))
+	for i := range 14 {
+		_, _, err := st.Put(ctx, store.PutParams{Path: "/projects/foo-n" + strings.Repeat("x", i+1) + ".md", Body: "# N", Summary: strings.Repeat("long summary ", 11)})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(t, st, "/projects/foo-log.md", "# Log\n\n## 2026-12-28\n- earlier\n\n## 2026-12-29\n"+strings.Repeat("- the newest finding\n", 120))
+	put(t, st, "/projects/foo-path.md", "# Path\n\nwhere the project stands")
+	out, err := Brief(ctx, st, "foo", 0, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"## Latest entries", "the newest finding", "## Overview: /projects/foo-path.md", "/projects/foo-nx.md"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if n := len([]rune(out)); n > DefaultBrief+300 {
+		t.Errorf("%d chars", n)
+	}
+}

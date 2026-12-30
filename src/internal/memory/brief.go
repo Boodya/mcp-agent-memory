@@ -16,7 +16,7 @@ import (
 
 // Limits of the brief, in characters.
 const (
-	DefaultBrief = 6000
+	DefaultBrief = 8000
 	MaxBrief     = 20000
 )
 
@@ -51,9 +51,11 @@ func belongs(n *store.Note, slug string) bool {
 		slices.ContainsFunc(n.Aliases, func(a string) bool { return chunker.Slug(a) == slug })
 }
 
-// mainNote picks the overview of a project.
+// mainNote picks the overview of a project: a note named as one, else the most
+// recently updated note that is not a journal.
 func mainNote(notes []*store.Note, slug string) *store.Note {
-	for _, want := range []string{"/projects/" + slug + "/overview.md", "/projects/" + slug + ".md"} {
+	p := "/projects/" + slug
+	for _, want := range []string{p + "/overview.md", p + ".md", p + "-overview.md", p + "-path.md"} {
 		for _, n := range notes {
 			if n.Path == want {
 				return n
@@ -65,7 +67,22 @@ func mainNote(notes []*store.Note, slug string) *store.Note {
 			return n
 		}
 	}
-	return notes[0]
+	var best *store.Note
+	for _, n := range notes {
+		if !Outdated(n) && !journal(n) && (best == nil || n.UpdatedAt.After(best.UpdatedAt)) {
+			best = n
+		}
+	}
+	if best == nil {
+		return notes[0]
+	}
+	return best
+}
+
+func journal(n *store.Note) bool {
+	return slices.ContainsFunc(chunker.Sections(n.Body), func(s chunker.Section) bool {
+		return s.Level == 2 && datedRe.MatchString(s.Title)
+	})
 }
 
 // Brief gathers what a session needs to start working: preferences, the project
@@ -104,7 +121,7 @@ func Brief(ctx context.Context, st *store.Store, project string, maxChars int, n
 	var sb strings.Builder
 	room := func() int { return maxChars - utf8.RuneCountInString(sb.String()) }
 	if profile != nil {
-		fmt.Fprintf(&sb, "## Profile\n%s\n", clip(profile.Body, profile.Path, maxChars/6))
+		fmt.Fprintf(&sb, "## Profile\n%s\n", clip(profile.Body, profile.Path, maxChars/8))
 	}
 	var main *store.Note
 	if slug != "" {
@@ -113,7 +130,7 @@ func Brief(ctx context.Context, st *store.Store, project string, maxChars int, n
 		if Outdated(main) {
 			flag = " OUTDATED"
 		}
-		fmt.Fprintf(&sb, "\n## Overview: %s v%d%s\n%s\n", main.Path, main.Version, flag, clip(main.Body, main.Path, maxChars/3))
+		fmt.Fprintf(&sb, "\n## Overview: %s v%d%s\n%s\n", main.Path, main.Version, flag, clip(main.Body, main.Path, maxChars/4))
 	}
 
 	scope := own
@@ -157,7 +174,7 @@ func Brief(ctx context.Context, st *store.Store, project string, maxChars int, n
 			shown := 0
 			var block strings.Builder
 			for _, o := range open {
-				if shown == 25 || utf8.RuneCountInString(block.String()) > maxChars/5 {
+				if shown == 25 || utf8.RuneCountInString(block.String()) > maxChars/8 {
 					break
 				}
 				block.WriteString(o + "\n")
@@ -167,7 +184,7 @@ func Brief(ctx context.Context, st *store.Store, project string, maxChars int, n
 		}
 	}
 
-	// The list of notes is reserved first, the latest entries take what is left.
+	// The list of notes is kept short, so that the latest entries get the rest.
 	list := own
 	title := "Notes of the project"
 	if slug == "" {
@@ -178,7 +195,7 @@ func Brief(ctx context.Context, st *store.Store, project string, maxChars int, n
 	}
 	var index strings.Builder
 	for i, n := range list {
-		if i == 30 || utf8.RuneCountInString(index.String()) > maxChars/4 {
+		if i == 30 || utf8.RuneCountInString(index.String()) > maxChars/5 {
 			fmt.Fprintf(&index, "- … %d more\n", len(list)-i)
 			break
 		}
@@ -186,7 +203,7 @@ func Brief(ctx context.Context, st *store.Store, project string, maxChars int, n
 		if Outdated(n) {
 			flag = " OUTDATED"
 		}
-		fmt.Fprintf(&index, "- %s%s: %s\n", n.Path, flag, n.Summary)
+		fmt.Fprintf(&index, "- %s%s: %s\n", n.Path, flag, truncate(n.Summary, 70))
 	}
 
 	if slug != "" {
@@ -222,8 +239,12 @@ func Brief(ctx context.Context, st *store.Store, project string, maxChars int, n
 		left := room() - utf8.RuneCountInString(index.String()) - 100
 		var block strings.Builder
 		for _, e := range entries {
-			piece := "### " + e.ref + "\n" + clip(strings.TrimLeft(e.text[strings.IndexByte(e.text+"\n", '\n'):], "\n"), e.ref, 900) + "\n"
-			if utf8.RuneCountInString(block.String()+piece) > left {
+			room := 1200
+			if block.Len() == 0 {
+				room = max(min(room, left-len(e.ref)*2-40), 200) // the newest entry always gets in
+			}
+			piece := "### " + e.ref + "\n" + clip(strings.TrimLeft(e.text[strings.IndexByte(e.text+"\n", '\n'):], "\n"), e.ref, room) + "\n"
+			if block.Len() > 0 && utf8.RuneCountInString(block.String()+piece) > left {
 				break
 			}
 			block.WriteString(piece)

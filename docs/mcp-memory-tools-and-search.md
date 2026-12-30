@@ -195,7 +195,7 @@ Most of the quality comes from the client side, so we build this into the schema
 
 ## Work tools
 
-- **`memory_brief`**: a project is the notes under `/projects/<name>/`, `/projects/<name>*.md`, or tagged or aliased with the name. The budget (6000 characters by default) is shared: profile, overview, reminders due within 14 days, open checkboxes, then the list of notes; the newest `## YYYY-MM-DD` sections take what is left. Outdated notes give nothing but their line in the list.
+- **`memory_brief`**: a project is the notes under `/projects/<name>/`, `/projects/<name>*.md`, or tagged or aliased with the name. The budget (8000 characters by default) is shared: profile, overview (a note named `overview`, `<name>.md` or `-path`, else the latest note that is not a journal), reminders due within 14 days, open checkboxes, then the list of notes; the newest `## YYYY-MM-DD` sections take what is left. Outdated notes give nothing but their line in the list.
 - **`memory_log`**: optimistic locking is kept but hidden: the server reads, appends and retries. An entry joins the last section if it is today's. Parts are found by name, so any part or the base path works.
 - **History**: every overwrite copies the previous state into `revisions` (50 per note) with the client that wrote it. Restore is an ordinary write, so validation applies; the path does not move back.
 - **Outdated**: the tag `outdated` plus a line under the title. **Reminders**: `due:YYYY-MM-DD` in an open line; nothing is scheduled or sent.

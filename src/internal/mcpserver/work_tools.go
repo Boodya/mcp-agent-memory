@@ -22,7 +22,7 @@ type logIn struct {
 
 type briefIn struct {
 	Project  string `json:"project,omitempty" jsonschema:"name, e.g. foo; omit for an overview"`
-	MaxChars int    `json:"max_chars,omitempty" jsonschema:"default 6000, max 20000"`
+	MaxChars int    `json:"max_chars,omitempty" jsonschema:"default 8000, max 20000"`
 }
 
 type historyIn struct {
