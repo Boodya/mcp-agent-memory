@@ -104,7 +104,7 @@ function Shell({ session, onLogout }) {
   switch (route.name) {
     case 'home': view = html`<${Home} />`; break;
     case 'notes': view = html`<${Notes} query=${route.query} />`; break;
-    case 'note': view = html`<${Note} key="note" path=${route.path} hash=${route.hash} editing=${!!route.query.edit} />`; break;
+    case 'note': view = html`<${Note} key="note" path=${route.path} hash=${route.hash} editing=${!!route.query.edit} history=${!!route.query.history} />`; break;
     case 'new': view = html`<${Editor} key="new" query=${route.query} />`; break;
     case 'trash': view = html`<${Trash} />`; break;
     case 'graph': view = html`<${GraphView} query=${route.query} />`; break;

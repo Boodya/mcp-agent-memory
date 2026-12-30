@@ -46,6 +46,9 @@ The memory stays exactly as flexible as it is. The UI changes **nothing** in the
 
 - **Editor** (`/ui/note/<path>?edit=1`, `/ui/new`): summary, type, path (suggested from the folder and the first heading for a new note), tags, aliases, markdown with preview, size counter, `Ctrl+S`.
 - **Trash**: deleted notes with a restore button.
+- **History** (`?history=1` on a note): earlier versions with author, diff against the current text, restore.
+- **Home** also has a quick capture box (to `/inbox.md`) and the reminders. A note can be marked outdated from its page.
+- Calls for these: `GET due|history|revision`, `POST capture|note/mark|history/restore`.
 - **Home**: counts, recently updated, notes with no links (orphans), broken links, top tags, type mix.
 - **Notes**: filter by type, tag and folder, sort by updated or title, a compact list that is also the text alternative to the graph.
 - **Note**: rendered markdown (GFM tables, task lists, code highlighting, heading anchors that match the `path#section` hits of `memory_search`), table of contents, metadata, outgoing links, backlinks with context, related notes by shared tags, a local graph.

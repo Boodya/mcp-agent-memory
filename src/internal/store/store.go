@@ -98,9 +98,35 @@ CREATE TABLE IF NOT EXISTS events(
   bytes   INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS events_ts ON events(ts);
+
+CREATE TABLE IF NOT EXISTS revisions(
+  note_id  TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  version  INTEGER NOT NULL,
+  path     TEXT NOT NULL,
+  type     TEXT NOT NULL,
+  summary  TEXT NOT NULL,
+  aliases  TEXT NOT NULL,
+  tags     TEXT NOT NULL,
+  body     TEXT NOT NULL,
+  author   TEXT NOT NULL,
+  saved_at INTEGER NOT NULL,
+  PRIMARY KEY(note_id, version)
+);
 `
 
 func (s *Store) migrate() error {
-	_, err := s.db.Exec(schema)
-	return err
+	if _, err := s.db.Exec(schema); err != nil {
+		return err
+	}
+	// Columns added after the first release. Older binaries ignore them.
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('notes') WHERE name='author'`).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		if _, err := s.db.Exec(`ALTER TABLE notes ADD COLUMN author TEXT NOT NULL DEFAULT ''`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+			return err
+		}
+	}
+	return nil
 }

@@ -1,6 +1,7 @@
 package webui
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -12,7 +13,13 @@ import (
 // tools, so validation, secret detection and optimistic locking apply to the
 // person in the browser exactly as to an agent.
 
-const maxTrashListed = 200
+const (
+	maxTrashListed = 200
+	uiAuthor       = "web-ui"
+)
+
+// uiContext names the browser as the author of the versions it writes.
+func uiContext(r *http.Request) context.Context { return store.WithAuthor(r.Context(), uiAuthor) }
 
 // readNoteJSON allows for a full-size note body with every character escaped.
 func readNoteJSON(w http.ResponseWriter, r *http.Request, v any) bool {
@@ -29,7 +36,7 @@ func readNoteJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 
 func (s *Server) logWrite(r *http.Request, tool, path string) {
-	s.st.LogEvent(r.Context(), store.Event{Client: "web-ui", Tool: tool, Path: path})
+	s.st.LogEvent(r.Context(), store.Event{Client: uiAuthor, Tool: tool, Path: path})
 }
 
 // writeError maps store errors to statuses. A conflict carries the current note
@@ -83,7 +90,7 @@ func (s *Server) noteSave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	n, created, err := s.st.Put(r.Context(), store.PutParams{
+	n, created, err := s.st.Put(uiContext(r), store.PutParams{
 		Path: in.Path, From: in.From, Body: in.Body, Summary: in.Summary, Type: in.Type,
 		Tags: in.Tags, Aliases: in.Aliases, IfVersion: in.Version,
 	})

@@ -26,6 +26,12 @@ export const api = {
   saveNote: (n) => post('note/save', n),
   deleteNote: (path, version) => post('note/delete', { path, version }),
   trash: () => call('trash'),
+  due: () => call('due'),
+  capture: (text) => post('capture', { text }),
+  mark: (path, outdated, replacedBy = '') => post('note/mark', { path, outdated, replacedBy }),
+  history: (path) => call('history?path=' + encodeURIComponent(path)),
+  revision: (path, version) => call(`revision?path=${encodeURIComponent(path)}&version=${version}`),
+  revert: (path, version, ifVersion) => post('history/restore', { path, version, ifVersion }),
   restoreNote: (id) => post('trash/restore', { id }),
   search: (q, { type = '', tag = '', limit = 15 } = {}) => {
     const p = new URLSearchParams({ q, limit });

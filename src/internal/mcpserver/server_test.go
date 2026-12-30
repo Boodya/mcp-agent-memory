@@ -61,7 +61,7 @@ func TestToolsAndInstructions(t *testing.T) {
 		t.Fatalf("instructions (%d chars): %s", len(instr), instr)
 	}
 	tools, err := cs.ListTools(ctx, nil)
-	if err != nil || len(tools.Tools) != 8 {
+	if err != nil || len(tools.Tools) != 12 {
 		t.Fatalf("tools: %v %v", len(tools.Tools), err)
 	}
 	schemaChars := 0
@@ -72,8 +72,8 @@ func TestToolsAndInstructions(t *testing.T) {
 		}
 	}
 	t.Logf("tool schemas: %d chars (~%d tokens)", schemaChars, schemaChars/4)
-	if schemaChars/4 > 1200 {
-		t.Fatalf("tool schemas exceed the 1200 token budget: ~%d", schemaChars/4)
+	if schemaChars/4 > 1400 {
+		t.Fatalf("tool schemas exceed the 1400 token budget: ~%d", schemaChars/4)
 	}
 }
 

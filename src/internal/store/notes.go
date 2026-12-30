@@ -386,6 +386,11 @@ func (s *Store) Delete(ctx context.Context, path string, ifVersion int) error {
 func saveNote(ctx context.Context, tx queryer, n *Note, created bool) error {
 	aliases, _ := json.Marshal(append([]string{}, n.Aliases...))
 	var err error
+	if !created {
+		if err := keepRevision(ctx, tx, n.ID); err != nil {
+			return err
+		}
+	}
 	if created {
 		_, err = tx.ExecContext(ctx, `INSERT INTO notes(`+noteCols+`) VALUES(?,?,?,?,?,?,?,?,?,?)`,
 			n.ID, n.Path, n.Type, n.Title, n.Summary, string(aliases), n.Body, n.Version, n.CreatedAt.Unix(), n.UpdatedAt.Unix())
@@ -394,6 +399,9 @@ func saveNote(ctx context.Context, tx queryer, n *Note, created bool) error {
 			n.Path, n.Type, n.Title, n.Summary, string(aliases), n.Body, n.Version, n.UpdatedAt.Unix(), n.ID)
 	}
 	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE notes SET author=? WHERE id=?`, authorFrom(ctx), n.ID); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM note_tags WHERE note_id=?`, n.ID); err != nil {

@@ -97,7 +97,7 @@ func TestNoteEditing(t *testing.T) {
 
 func TestNoteWritesAreGuarded(t *testing.T) {
 	ts, _, _ := hubServer(t)
-	for _, p := range []string{"note/save", "note/delete", "trash/restore"} {
+	for _, p := range []string{"note/save", "note/delete", "trash/restore", "note/mark", "history/restore", "capture"} {
 		for name, c := range map[string]struct {
 			method string
 			hdr    map[string]string
@@ -116,5 +116,41 @@ func TestNoteWritesAreGuarded(t *testing.T) {
 	}
 	if code, _ := call(t, ts, "GET", "trash", "", map[string]string{"Authorization": ""}); code != 401 {
 		t.Errorf("trash without login: %d", code)
+	}
+}
+
+func TestHistoryMarkAndCapture(t *testing.T) {
+	ts, _, _ := hubServer(t)
+	do := func(method, path, body string, want int) map[string]any {
+		t.Helper()
+		code, m := call(t, ts, method, path, body, nil)
+		if code != want {
+			t.Fatalf("%s %s %s: %d %v, want %d", method, path, body, code, m, want)
+		}
+		return m
+	}
+	do("POST", "note/save", `{"path":"/a.md","body":"# A\n\nold due:2027-01-05","summary":"s","version":0}`, 200)
+	do("POST", "note/save", `{"path":"/a.md","body":"# A\n\nnew","summary":"s","version":1}`, 200)
+	v := do("GET", "history?path=/a.md", "", 200)["versions"].([]any)
+	if len(v) != 2 || v[1].(map[string]any)["author"] != "web-ui" {
+		t.Fatalf("history: %v", v)
+	}
+	if d := do("GET", "revision?path=/a.md&version=1", "", 200); !strings.Contains(d["diff"].(string), "+new") {
+		t.Fatalf("diff: %v", d)
+	}
+	do("GET", "revision?path=/a.md&version=9", "", 400)
+	do("POST", "history/restore", `{"path":"/a.md","version":1,"ifVersion":1}`, 409)
+	do("POST", "history/restore", `{"path":"/a.md","version":1,"ifVersion":2}`, 200)
+	if due := do("GET", "due", "", 200)["due"].([]any); len(due) != 1 {
+		t.Fatalf("due: %v", due)
+	}
+	do("POST", "note/mark", `{"path":"/a.md","outdated":true}`, 200)
+	if due := do("GET", "due", "", 200)["due"].([]any); len(due) != 0 {
+		t.Fatalf("due of an outdated note: %v", due)
+	}
+	do("POST", "capture", `{"text":""}`, 400)
+	do("POST", "capture", `{"text":"buy a boat"}`, 200)
+	if n := do("GET", "note?path=/inbox.md", "", 200); !strings.Contains(n["body"].(string), "- [ ] buy a boat") {
+		t.Fatalf("inbox: %v", n)
 	}
 }

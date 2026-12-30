@@ -35,7 +35,7 @@ Optionally later: `memory_move(path, new_path)`. For now, renaming is done as wr
 
 ### 2.1 Schemas: what they cost
 
-Goal: all eight schemas together ≤ ~1200 tokens. Rules:
+Goal: all memory schemas together ≤ ~1400 tokens (raised from 1200 when `memory_brief`, `memory_log`, `memory_history` and `memory_mark` were added: eight tools became twelve). Rules:
 - A tool description is 1-2 sentences. A parameter description is at most one phrase.
 - Rules that must take effect are written right here (layer 1 from v0.1), but in telegraphic style.
 - Optional parameters have sensible defaults so that the model does not fill them in.
@@ -193,11 +193,19 @@ Most of the quality comes from the client side, so we build this into the schema
 
 ---
 
+## Work tools
+
+- **`memory_brief`**: a project is the notes under `/projects/<name>/`, `/projects/<name>*.md`, or tagged or aliased with the name. The budget (6000 characters by default) is shared: profile, overview, reminders due within 14 days, open checkboxes, then the list of notes; the newest `## YYYY-MM-DD` sections take what is left. Outdated notes give nothing but their line in the list.
+- **`memory_log`**: optimistic locking is kept but hidden: the server reads, appends and retries. An entry joins the last section if it is today's. Parts are found by name, so any part or the base path works.
+- **History**: every overwrite copies the previous state into `revisions` (50 per note) with the client that wrote it. Restore is an ordinary write, so validation applies; the path does not move back.
+- **Outdated**: the tag `outdated` plus a line under the title. **Reminders**: `due:YYYY-MM-DD` in an open line; nothing is scheduled or sent.
+- Dates use the server's time zone (`TZ`).
+
 ## 5. Token budgets (guidelines, verify by measurement)
 
 | Item | Budget |
 |---|---|
-| Schemas of all tools | ≤ 1200 tokens |
+| Schemas of all tools | ≤ 1400 tokens |
 | Server `instructions` | ≤ 2000 characters (~500 tokens) |
 | `memory_search` response (5 results) | ≤ 350 tokens |
 | `memory_read` default | ≤ ~1200 tokens (4000 characters) |

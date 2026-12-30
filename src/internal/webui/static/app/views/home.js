@@ -1,5 +1,6 @@
-import { html, useMemo } from '../../vendor/ui.js';
-import { useIndex } from '../data.js';
+import { html, useState, useEffect, useMemo } from '../../vendor/ui.js';
+import { api } from '../api.js';
+import { useIndex, refresh } from '../data.js';
 import { noteHref, href } from '../router.js';
 import { Icon } from '../icons.js';
 import { TypeDot, typeLabel, ago, fullDate } from '../util.js';
@@ -18,6 +19,44 @@ function NoteRows({ notes, empty, right }) {
   </a></li>`)}</ul>`;
 }
 
+// A thought typed here waits in /inbox.md until a session is asked to sort it.
+function Capture() {
+  const [text, setText] = useState('');
+  const [state, setState] = useState('');
+  const save = async (e) => {
+    e && e.preventDefault();
+    if (!text.trim() || state === 'saving') return;
+    setState('saving');
+    try {
+      await api.capture(text);
+      setText('');
+      setState('saved');
+      refresh();
+    } catch (err) {
+      setState(err.message);
+    }
+  };
+  return html`<form class="card capture" onSubmit=${save}>
+    <textarea class="input grow" rows="1" value=${text} placeholder="Quick note…" title="Saved to the inbox. Ctrl+Enter" aria-label="Quick note"
+      onInput=${(e) => { setText(e.target.value); setState(''); }} onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save(e); }}></textarea>
+    <button class="btn primary" disabled=${!text.trim() || state === 'saving'}>Capture</button>
+    ${state === 'saved' && html`<span class="dim">Saved to <a href=${noteHref('/inbox.md')}>the inbox</a></span>`}
+    ${state && state !== 'saved' && state !== 'saving' && html`<span class="err" role="alert">${state}</span>`}
+  </form>`;
+}
+
+function Due() {
+  const ix = useIndex();
+  const [due, setDue] = useState([]);
+  useEffect(() => { api.due().then((r) => setDue(r.due)).catch(() => setDue([])); }, [ix.at]);
+  if (!due.length) return null;
+  const today = new Date().toLocaleDateString('sv');
+  return html`<div class="card due"><h2>Reminders <span class="count">${due.length}</span></h2>
+    <ul class="list">${due.slice(0, 10).map((r) => html`<li><a class="item" href=${noteHref(r.path)}>
+      <span class=${'when' + (r.date <= today ? ' brk' : '')}>${r.date}</span>
+      <div class="body"><div>${r.text}</div><div class="meta"><span class="path">${r.path}</span></div></div></a></li>`)}</ul></div>`;
+}
+
 export function Home() {
   const ix = useIndex();
   const d = useMemo(() => {
@@ -34,6 +73,8 @@ export function Home() {
   for (const b of ix.broken) { if (!brokenBy.has(b.from)) brokenBy.set(b.from, []); brokenBy.get(b.from).push(b); }
   return html`<div class="page">
     <div class="page-h"><h1>Memory</h1><span class="sub">${total} notes, ${ix.edges} links</span></div>
+    <${Capture} />
+    <${Due} />
     <div class="grid stats">
       <${Stat} n=${total} l="Notes" h=${ix.types.filter((t) => t.count).length + ' types'} to=${href('notes')} />
       <${Stat} n=${ix.edges} l="Links" h="between notes" to=${href('graph')} />

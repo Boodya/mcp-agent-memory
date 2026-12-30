@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useIndex, refresh } from '../data.js';
 import { drafts } from '../drafts.js';
 import { Editor } from './editor.js';
+import { History } from './history.js';
 import { renderMarkdown } from '../md.js';
 import { noteHref, href, navigate } from '../router.js';
 import { GraphCanvas } from '../graphcanvas.js';
@@ -42,7 +43,7 @@ function useMiniGraph(note, ix) {
   }, [note, ix.byPath]);
 }
 
-export function Note({ path, hash, editing }) {
+export function Note({ path, hash, editing, history }) {
   const ix = useIndex();
   const [note, setNote] = useState(null);
   const [error, setError] = useState(null);
@@ -94,6 +95,17 @@ export function Note({ path, hash, editing }) {
     }
   };
 
+  const toggleOutdated = async () => {
+    const outdated = note.tags.includes('outdated');
+    if (!outdated && !confirm('Mark this note as outdated? It stays findable, but agents see that it no longer holds.')) return;
+    try {
+      await api.mark(note.path, !outdated);
+      await refresh();
+    } catch (e) {
+      alert(e.message);
+    }
+  };
+
   const onBodyClick = (e) => {
     const t = e.target;
     if (t.classList && t.classList.contains('copy')) {
@@ -114,6 +126,8 @@ export function Note({ path, hash, editing }) {
   const loaded = note && shown.current === path ? note : null;
   if (editing && loaded && (!error || drafts.has(path))) return html`<${Editor} key=${path} note=${loaded} />`;
 
+  if (history && loaded && !error) return html`<${History} key=${path} note=${loaded} />`;
+
   if (error) return html`<div class="page"><div class="card empty">
     ${error.status === 404 ? html`<p><b>This note does not exist.</b></p><p class="path">${path}</p>` : html`<p>Could not load the note: ${error.message}</p>`}
     <p><a href=${href('notes')}>Back to all notes</a></p></div></div>`;
@@ -125,7 +139,11 @@ export function Note({ path, hash, editing }) {
       <${Crumbs} path=${note.path} />
       <div class="note-h"><h1 class="note-title">${note.title}</h1>
         <div class="acts"><a class="btn" href=${noteHref(note.path) + '?edit=1'}><${Icon} name="edit" size=${14} />Edit</a>
+          <a class="btn" href=${noteHref(note.path) + '?history=1'} title="Version history" aria-label="Version history"><${Icon} name="history" size=${14} /></a>
+          <button type="button" class="btn" title=${note.tags.includes('outdated') ? 'Mark as current' : 'Mark as outdated'} aria-label=${note.tags.includes('outdated') ? 'Mark as current' : 'Mark as outdated'}
+            aria-pressed=${note.tags.includes('outdated')} onClick=${toggleOutdated}><${Icon} name="archive" size=${14} /></button>
           <button type="button" class="btn danger" title="Delete" aria-label="Delete" onClick=${remove}><${Icon} name="trash" size=${14} /></button></div></div>
+      ${note.tags.includes('outdated') && html`<div class="notice bad">This note is marked as outdated.</div>`}
       ${drafts.has(note.path) && html`<div class="notice">You have unsaved changes. <a href=${noteHref(note.path) + '?edit=1'}>Continue editing</a></div>`}
       <div class="meta-row">
         <${TypeBadge} type=${note.type} href=${href('notes', { type: note.type })} />

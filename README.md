@@ -6,7 +6,8 @@
 Personal long-term memory for LLM agents, as an [MCP](https://modelcontextprotocol.io) server. One binary, one SQLite file, no cloud, no LLM on the server side. Works with any MCP client: GitHub Copilot, Claude, Cursor, Codex and others.
 
 - Markdown notes with sections, tags and aliases, found by full-text search (BM25, Russian and English stemming, typo tolerance).
-- 8 small tools and compact answers to keep token use low.
+- 12 small tools and compact answers to keep token use low.
+- Journals that split themselves when full, a one-call project brief, version history with restore, reminders, outdated marks. No model runs on the server.
 - Optimistic locking, secret detection, soft delete, markdown export, backups.
 
 ## Quick start: connect it to your LLM client
@@ -210,6 +211,17 @@ For a client that you configure by hand, use the URL `http://127.0.0.1:8765/mcp`
 or in Claude Code: `claude mcp add --transport http memory http://127.0.0.1:8765/mcp --header "Authorization: Bearer <token>"`.
 
 The token lives in the data directory (`mcp-memory token` prints it). Data directory: `~/.mcp-memory` (`--data` or `MCP_MEMORY_HOME` to change it); the database is `memory.db`. To put the SQLite file anywhere, pass `--db PATH` (or `MCP_MEMORY_DB`); the token and backups then live in that file's folder. `install` passes `--db` / `--data` on to the client config, so for example `mcp-memory install vscode --db D:\notes\memory.db --apply` makes the client run `mcp-memory stdio --db D:\notes\memory.db`.
+
+## Tools for long work
+
+| Tool | |
+|---|---|
+| `memory_brief(project)` | preferences, overview, due reminders, open items, latest journal entries and the list of notes, within a character budget |
+| `memory_log(path, text, source)` | dated journal entry without reading or a version; a full note continues in `-2`, `-3`, …; `source` marks what the user said versus what the agent concluded |
+| `memory_history(path, version, restore)` | the last 50 earlier versions of a note with their authors: list, diff, restore |
+| `memory_mark(path, outdated, replaced_by)` | says a note no longer holds: it sorts last in search and stays out of briefs |
+
+`memory_read` also lists sections with sizes (`outline`) and reads several at once. A line with `due:YYYY-MM-DD` is a reminder, shown in briefs and on the web UI home page until its checkbox is ticked. Thoughts captured in the web UI wait in `/inbox.md` for a session to sort them.
 
 ## Web UI
 

@@ -34,7 +34,7 @@ func TestHubToolsAreSmallAndOptional(t *testing.T) {
 		t.Fatalf("instructions (%d chars): %s", len(instr), instr)
 	}
 	tools, err := cs.ListTools(context.Background(), nil)
-	if err != nil || len(tools.Tools) != 14 {
+	if err != nil || len(tools.Tools) != 18 {
 		t.Fatalf("tools: %d %v", len(tools.Tools), err)
 	}
 	chars := 0

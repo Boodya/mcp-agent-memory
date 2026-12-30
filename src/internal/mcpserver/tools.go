@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Boodya/mcp-agent-memory/internal/chunker"
+	"github.com/Boodya/mcp-agent-memory/internal/memory"
 	"github.com/Boodya/mcp-agent-memory/internal/search"
 	"github.com/Boodya/mcp-agent-memory/internal/store"
 )
@@ -32,7 +34,8 @@ type searchIn struct {
 
 type readIn struct {
 	Path     string `json:"path" jsonschema:"note path, optionally with #section"`
-	Section  string `json:"section,omitempty" jsonschema:"read only this section (heading title or slug)"`
+	Section  string `json:"section,omitempty" jsonschema:"only these sections (titles or slugs, comma separated)"`
+	Outline  bool   `json:"outline,omitempty" jsonschema:"list sections and sizes only"`
 	MaxChars int    `json:"max_chars,omitempty" jsonschema:"default 4000, max 20000"`
 }
 
@@ -155,7 +158,7 @@ func (s *server) memorySearch(ctx context.Context, req *mcp.CallToolRequest, in 
 		stage = res.StagesRun
 	}
 	return s.finish(ctx, req, store.Event{Tool: "memory_search", Query: in.Q, Stage: stage, Results: len(res.Hits)},
-		formatSearch(in.Q, res), false), nil, nil
+		formatSearch(in.Q, res, s.outdated(ctx)), false), nil, nil
 }
 
 func (s *server) memoryRead(ctx context.Context, req *mcp.CallToolRequest, in readIn) (*mcp.CallToolResult, any, error) {
@@ -170,7 +173,12 @@ func (s *server) memoryRead(ctx context.Context, req *mcp.CallToolRequest, in re
 	if err != nil {
 		return s.fail(ctx, req, "memory_read", path, err), nil, nil
 	}
-	out, err := formatRead(n, section, in.MaxChars)
+	var out string
+	if in.Outline {
+		out = formatOutline(n)
+	} else {
+		out, err = formatSections(n, section, in.MaxChars)
+	}
 	if err != nil {
 		return s.fail(ctx, req, "memory_read", n.Path, err), nil, nil
 	}
@@ -182,7 +190,7 @@ func (s *server) memoryWrite(ctx context.Context, req *mcp.CallToolRequest, in w
 	if err != nil {
 		return s.fail(ctx, req, "memory_write", in.Path, err), nil, nil
 	}
-	n, created, err := s.st.Put(ctx, store.PutParams{
+	n, created, err := s.st.Put(author(ctx, req), store.PutParams{
 		Path: in.Path, Body: in.Body, Summary: in.Summary, Type: in.Type, Tags: in.Tags, Aliases: in.Aliases, IfVersion: ver,
 	})
 	if err != nil {
@@ -212,7 +220,7 @@ func (s *server) memoryAppend(ctx context.Context, req *mcp.CallToolRequest, in 
 	if strings.TrimSpace(in.Text) == "" {
 		return s.fail(ctx, req, "memory_append", in.Path, store.UserError("text is empty")), nil, nil
 	}
-	n, err := s.st.Mutate(ctx, in.Path, ver, func(body string) (string, error) {
+	n, err := s.st.Mutate(author(ctx, req), in.Path, ver, func(body string) (string, error) {
 		return appendText(body, in.Text, in.Section)
 	})
 	if err != nil {
@@ -226,7 +234,7 @@ func (s *server) memoryEdit(ctx context.Context, req *mcp.CallToolRequest, in ed
 	if err != nil {
 		return s.fail(ctx, req, "memory_edit", in.Path, err), nil, nil
 	}
-	n, err := s.st.Mutate(ctx, in.Path, ver, func(body string) (string, error) {
+	n, err := s.st.Mutate(author(ctx, req), in.Path, ver, func(body string) (string, error) {
 		if in.Old == "" {
 			return "", store.UserError("old is empty")
 		}
@@ -300,6 +308,39 @@ func (s *server) suggest(ctx context.Context, path string) string {
 		}
 	}
 	return ". Similar paths: " + strings.Join(paths, ", ")
+}
+
+// formatSections reads one section, several (comma separated) or the whole note.
+func formatSections(n *store.Note, section string, maxChars int) (string, error) {
+	out, err := formatRead(n, section, maxChars)
+	if err == nil || !strings.Contains(section, ",") {
+		return out, err
+	}
+	var parts []string
+	if maxChars <= 0 {
+		maxChars = 8000
+	}
+	names := strings.Split(section, ",")
+	for _, name := range names {
+		if name = strings.TrimSpace(name); name == "" {
+			continue
+		}
+		p, err := formatRead(n, name, maxChars/len(names))
+		if err != nil {
+			return "", err
+		}
+		parts = append(parts, p)
+	}
+	return strings.Join(parts, "\n\n"), nil
+}
+
+func formatOutline(n *store.Note) string {
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "%s  v%d  %d chars  upd %s\nsummary: %s", n.Path, n.Version, utf8.RuneCountInString(n.Body), n.UpdatedAt.Format("2006-01-02"), n.Summary)
+	for _, s := range chunker.Sections(n.Body) {
+		fmt.Fprintf(&sb, "\n%s%s  (%d chars)", strings.Repeat("  ", s.Level-1), s.Slug, utf8.RuneCountInString(n.Body[s.Start:s.End]))
+	}
+	return sb.String()
 }
 
 func appendText(body, text, section string) (string, error) {
@@ -384,7 +425,17 @@ func formatList(infos []store.NoteInfo) string {
 	return sb.String()
 }
 
-func formatSearch(q string, res search.Result) string {
+// outdated returns the paths of the notes marked as outdated.
+func (s *server) outdated(ctx context.Context) map[string]bool {
+	list, _ := s.st.List(ctx, store.Filter{Tags: []string{memory.OutdatedTag}}, 1000)
+	out := map[string]bool{}
+	for _, i := range list {
+		out[i.Path] = true
+	}
+	return out
+}
+
+func formatSearch(q string, res search.Result, outdated map[string]bool) string {
 	if len(res.Hits) == 0 {
 		return "0 results. Try: other words or synonyms | fewer words | variants separated by | | no filters"
 	}
@@ -395,10 +446,24 @@ func formatSearch(q string, res search.Result) string {
 	head += ")"
 	var sb strings.Builder
 	sb.WriteString(head)
-	for i, h := range res.Hits {
+	// Outdated notes stay findable, but after everything that still holds.
+	hits := slices.Clone(res.Hits)
+	slices.SortStableFunc(hits, func(a, b search.Hit) int {
+		switch {
+		case outdated[a.Path] == outdated[b.Path]:
+			return 0
+		case outdated[a.Path]:
+			return 1
+		}
+		return -1
+	})
+	for i, h := range hits {
 		p := h.Path
 		if h.Anchor != "" {
 			p += "#" + h.Anchor
+		}
+		if outdated[h.Path] {
+			p += " OUTDATED"
 		}
 		fmt.Fprintf(&sb, "\n%d. %s  [%s]  upd %s  ·  %s", i+1, p, h.Type, h.Updated.Format("2006-01-02"), h.Snippet)
 	}

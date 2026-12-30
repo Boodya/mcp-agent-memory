@@ -10,6 +10,12 @@ Path: `/<area>/<short-name>.md`, lower case, e.g. `/projects/mcp-memory.md`, `/p
 - `tags`: up to 10 short lower-case labels.
 - The response may list `similar:` notes. If one of them covers the same topic, merge into it (read it, `memory_append`) instead of keeping a duplicate.
 
+Journals: `memory_log(path, text, source?, date?)` adds the entry under a `## YYYY-MM-DD` heading and creates the note if needed. When it is full, the entry goes to `-2`, `-3`, …; keep using the same path. Set `source="user"` for what the user said, `source="agent"` for what you found or concluded.
+
+Reminders: put `due:YYYY-MM-DD` in the line (`- [ ] renew the domain due:2027-01-15`). Due ones show in `memory_brief` and in the web UI; ticking the box closes it. Nothing is sent or started by itself.
+
+Large notes: `memory_read(path, outline=true)` lists sections with sizes; `section` takes several names separated by commas.
+
 Small changes:
 - `memory_append(path, text, if_version, section?)` adds to the end of the note or of a section.
 - `memory_edit(path, old, new, if_version)` replaces one exact fragment (it must be unique in the note; include enough context).
